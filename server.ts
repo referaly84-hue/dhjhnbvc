@@ -35079,6 +35079,11 @@ function getChannelsCtx(): ChannelsServerContext {
     onDailyMidnightExtra: async (dateStr: string) => {
       if (matchTvCtrl) await matchTvCtrl.runDaily0001Show(dateStr, false);
     },
+    onRoundCompletedExtra: async (finishedFixture: any) => {
+      if (matchTvCtrl && typeof matchTvCtrl.onRoundCompleted === "function") {
+        await matchTvCtrl.onRoundCompleted(finishedFixture);
+      }
+    },
     buildNightlyShowPackage: async (dateStr?: string) => {
       if (!matchTvCtrl) throw new Error("Match TV controller not ready");
       return await matchTvCtrl.buildTelegramPreviewPackage(dateStr);

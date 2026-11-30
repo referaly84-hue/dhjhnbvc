@@ -222,6 +222,7 @@ export interface ChannelsServerContext {
   splitTgText: (text: string, maxLen?: number) => string[];
   rootDir: string;
   onDailyMidnightExtra?: (dateStr: string) => Promise<void>;
+  onRoundCompletedExtra?: (finishedFixture: any) => Promise<void>;
   buildNightlyShowPackage?: (dateStr?: string) => Promise<{
     title: string;
     subtitle: string;
@@ -1737,6 +1738,12 @@ export function createChannelsController(ctx: ChannelsServerContext) {
         } catch (e: any) {
           console.warn(`[Channels Standings ${comp}]:`, e?.message || e);
         }
+      }
+
+      if (ctx.onRoundCompletedExtra) {
+        await ctx.onRoundCompletedExtra(finishedFixture).catch((e: any) => {
+          console.warn(`[Channels MatchTV onRoundCompleted ${comp}]:`, e?.message || e);
+        });
       }
 
       // 3. Проверка: завершился ли месяц в этом турнире? -> Сборная месяца

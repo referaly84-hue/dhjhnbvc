@@ -197,9 +197,28 @@ function ensureMatchTvStyles() {
       border-radius: 7px;
       padding: 7px 10px;
       font-size: 12.5px;
-      min-width: 240px;
+      min-width: 220px;
       max-width: 100%;
       width: auto;
+    }
+    .mtv-slot-select {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      width: auto;
+    }
+    .mtv-time-input {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      width: auto;
+      font-variant-numeric: tabular-nums;
     }
     .mtv-error-box {
       background: rgba(153, 27, 27, 0.42);
@@ -403,7 +422,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
   let actFilter: number | "all" = "all";
   let speakerFilter = "";
   let selectedRoundKey = currentEp?.focusedRound?.roundKey || data?.availablePlayedRounds?.[0]?.roundKey || "";
+  let selectedSlotType: "midnight" | "daytime" =
+    currentEp?.slotType === "daytime" || (data?.doubleRoundInfo?.isDoubleRoundDay && data?.scheduleConfig?.secondSlotMode !== "disabled")
+      ? "daytime"
+      : "midnight";
   let genErrorMsg = "";
+  let schedSaveMsg = "";
 
   const isAdmin = S.me?.role === "admin";
 
@@ -471,6 +495,33 @@ async function renderMatchTvPage(appEl: HTMLElement) {
     `;
   };
 
+  const renderSlotSelectHtml = () => {
+    const sc = data?.scheduleConfig || { secondSlotTime: "18:00" };
+    return `
+      <select id="mtv_slot_select" class="mtv-slot-select" aria-label="Слот выпуска">
+        <option value="midnight" ${selectedSlotType === "midnight" ? "selected" : ""}>Ночной выпуск (00:01 → 00:05)</option>
+        <option value="daytime" ${selectedSlotType === "daytime" ? "selected" : ""}>Доп. выпуск дня (не в 00:01 · ${e(sc.secondSlotTime || "18:00")})</option>
+      </select>
+    `;
+  };
+
+  const renderScheduleRowHtml = () => {
+    const sc = data?.scheduleConfig || { secondSlotMode: "auto_on_round_or_time", secondSlotTime: "18:00", posterLeadMinutes: 4 };
+    return `
+      <div class="mtv-admin-row" style="font-size:12px;color:#cbd5e1">
+        <span style="white-space:nowrap">Если 2 тура в день:</span>
+        <select id="mtv_sched_mode" class="mtv-slot-select" aria-label="Правило второго выпуска в день">
+          <option value="auto_on_round_or_time" ${sc.secondSlotMode === "auto_on_round_or_time" ? "selected" : ""}>Авто после 1-го тура или в заданное время</option>
+          <option value="fixed_time" ${sc.secondSlotMode === "fixed_time" ? "selected" : ""}>Строго в заданное время МСК</option>
+          <option value="disabled" ${sc.secondSlotMode === "disabled" ? "selected" : ""}>Только ночной слот 00:01</option>
+        </select>
+        <input type="time" id="mtv_sched_time" class="mtv-time-input" value="${e(sc.secondSlotTime || "18:00")}" aria-label="Время дополнительного выпуска (МСК)" ${sc.secondSlotMode === "disabled" ? "disabled" : ""} />
+        <button class="btn sm alt" id="mtv_save_sched" style="white-space:nowrap">Сохранить график</button>
+        ${schedSaveMsg ? `<span style="color:#86efac">${e(schedSaveMsg)}</span>` : ""}
+      </div>
+    `;
+  };
+
   const renderAll = () => {
     if (!appEl.isConnected) {
       stopTimer();
@@ -483,6 +534,11 @@ async function renderMatchTvPage(appEl: HTMLElement) {
     const availableRounds: any[] = Array.isArray(data?.availablePlayedRounds) ? data.availablePlayedRounds : [];
     const nextPosterSec = Number(data?.nextPosterInSec ?? 0);
     const nextShowSec = Number(data?.nextShowInSec ?? 0);
+    const nextSlotLabel = String(data?.nextSlotLabel || "Ночной разбор");
+    const nextPosterTimeLabel = String(data?.nextPosterTimeLabel || "00:01 МСК");
+    const nextShowTimeLabel = String(data?.nextShowTimeLabel || "00:05 МСК");
+    const sc = data?.scheduleConfig || { secondSlotMode: "auto_on_round_or_time", secondSlotTime: "18:00", posterLeadMinutes: 4 };
+    const doubleInfo = data?.doubleRoundInfo || { isDoubleRoundDay: false, reason: "" };
 
     if (availableRounds.length && !availableRounds.some((r) => r.roundKey === selectedRoundKey)) {
       selectedRoundKey = availableRounds[0].roundKey;
@@ -492,17 +548,24 @@ async function renderMatchTvPage(appEl: HTMLElement) {
       appEl.innerHTML = `
         <div class="mtv-hero" style="background:linear-gradient(135deg,#090e1a 0%,#121c30 58%,#2a0d16 100%)">
           <div class="mtv-meta-strip">
-            <span>Афиша программы: <b>00:01 МСК</b> · Старт эфира: <b>00:05 МСК</b></span>
+            <span>Следующий выпуск (${e(nextSlotLabel)}): афиша <b>${e(nextPosterTimeLabel)}</b> · эфир <b>${e(nextShowTimeLabel)}</b></span>
             <span>До афиши: <b>${fmtCountdownRu(nextPosterSec)}</b> · До эфира: <b>${fmtCountdownRu(nextShowSec)}</b></span>
           </div>
           <div class="mtv-tagline" style="color:#fbbf24">МАТЧ ТВ · СТУДИЙНАЯ ПРОГРАММА</div>
-          <h1 class="mtv-title">Ночная телепрограмма «Ночной разбор»</h1>
+          <h1 class="mtv-title">Аналитическая телепрограмма «Ночной разбор»</h1>
           <div class="mtv-sub">
-            Каждый день в 00:01 МСК ИИ готовит афишу выпуска без спойлеров — с выбранным сыгранным туром, составом студии и программой эфира,
-            а в 00:05 МСК стартует 10–15-минутный разбор всех матчей конкретного тура, ключевых моментов, таблиц и прогнозов счёта.
+            В обычные дни афиша без спойлеров выходит в <b>00:01 МСК</b> (эфир в <b>00:05 МСК</b>).
+            ${sc.secondSlotMode !== "disabled"
+              ? `Если на один день выпадает 2 тура, первый выпуск выходит отдельно (${sc.secondSlotMode === "auto_on_round_or_time" ? `сразу после завершения 1-го тура или в ${e(sc.secondSlotTime)} МСК` : `в ${e(sc.secondSlotTime)} МСК`}), а второй — в 00:01 МСК.`
+              : ""}
           </div>
+          ${doubleInfo.isDoubleRoundDay ? `
+            <div style="margin-top:10px;font-size:12.5px;color:#fde047">
+              Сегодня двойной игровой день (2 тура): для 1-го тура предусмотрен отдельный неночной выпуск, для 2-го — слот 00:01 → 00:05 МСК.
+            </div>
+          ` : ""}
           ${availableRounds.length ? `
-            <div style="margin-top:12px;font-size:13px;color:#e2e8f0">
+            <div style="margin-top:10px;font-size:13px;color:#e2e8f0">
               Доступно сыгранных туров для ИИ-разбора: <b>${availableRounds.length}</b> (ближайший: <b>${e(availableRounds[0].displayTitle)}</b>, ${availableRounds[0].playedCount} матчей).
             </div>
           ` : ""}
@@ -510,9 +573,11 @@ async function renderMatchTvPage(appEl: HTMLElement) {
             <div class="mtv-admin-bar">
               <div class="mtv-admin-row">
                 ${renderRoundSelectHtml(availableRounds)}
-                <button class="btn sm alt" id="mtv_gen_poster" style="white-space:nowrap">Выпустить афишу 00:01 (ИИ)</button>
+                ${renderSlotSelectHtml()}
+                <button class="btn sm alt" id="mtv_gen_poster" style="white-space:nowrap">Выпустить афишу (ИИ)</button>
                 <button class="btn sm" id="mtv_gen_now" style="background:#dc2626;white-space:nowrap">Сгенерировать выпуск по туру (ИИ)</button>
               </div>
+              ${renderScheduleRowHtml()}
               <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:#e2e8f0;font-weight:500;font-size:12.5px;width:auto">
                 <input type="checkbox" id="mtv_pub_tg" style="width:auto" checked> Дублировать в Telegram «Матч ТВ»
               </label>
@@ -520,12 +585,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
             </div>
           ` : `
             <div style="margin-top:14px;font-size:13px;color:#cbd5e1">
-              Выпуск ещё не сформирован. Войдите как администратор, чтобы запустить ИИ-генерацию разбора конкретного тура, или дождитесь плановой афиши в 00:01 МСК.
+              Выпуск ещё не сформирован. Войдите как администратор, чтобы запустить ИИ-генерацию разбора конкретного тура, или дождитесь плановой афиши.
             </div>
           `}
         </div>
         <div class="panel">
-          <h3>Состав экспертов ночной студии «Матч ТВ»</h3>
+          <h3>Состав экспертов студии «Матч ТВ»</h3>
           <div class="mtv-cast-grid">
             ${(data?.expertsCatalog || []).map((ex: any) => `
               <div class="mtv-expert-card">
@@ -554,6 +619,10 @@ async function renderMatchTvPage(appEl: HTMLElement) {
       dedicationSubtitle: "Разбор моментов, следующего тура и сценариев матчей",
     };
 
+    const epPosterTime = String(currentEp.posterTimeLabel || "00:01 МСК");
+    const epStartTime = String(currentEp.scheduledStartLabel || "00:05 МСК");
+    const epBrand = String(currentEp.showBrand || (currentEp.slotType === "daytime" ? "Дневной разбор" : "Ночной разбор"));
+    const epBrandUpper = epBrand.toUpperCase();
     const focusedRound = currentEp.focusedRound || null;
     const roundTitle = focusedRound?.displayTitle || currentEp.snapshotMeta?.focusedRoundTitle || "Сыгранный тур";
     const hideSpoilersInPreShow = pb.isPosterWaiting && viewMode === "live";
@@ -578,35 +647,40 @@ async function renderMatchTvPage(appEl: HTMLElement) {
         <div class="mtv-meta-strip">
           <div class="row" style="gap:10px;flex-wrap:wrap">
             ${pb.isAirLive
-              ? `<span class="mtv-live-flag"><span class="mtv-live-dot"></span>В ЭФИРЕ МАТЧ ТВ · 00:05 МСК</span>`
+              ? `<span class="mtv-live-flag"><span class="mtv-live-dot"></span>В ЭФИРЕ МАТЧ ТВ · ${e(epStartTime)}</span>`
               : pb.isPosterWaiting
-                ? `<span class="mtv-poster-flag" style="background:${e(th.badgeBg || "#d97706")}">АФИША ПРОГРАММЫ · ЭФИР В 00:05 МСК</span>`
+                ? `<span class="mtv-poster-flag" style="background:${e(th.badgeBg || "#d97706")}">АФИША ПРОГРАММЫ · ЭФИР В ${e(epStartTime)}</span>`
                 : viewMode === "replay" && isStreamingNow
                   ? `<span class="mtv-live-flag" style="background:#d97706"><span class="mtv-live-dot"></span>ПОВТОР ЭФИРА · ${replaySpeed}x</span>`
-                  : `<span class="mtv-arch-flag">ЗАПИСЬ ВЫПУСКА №${currentEp.episodeNumber}</span>`}
+                  : `<span class="mtv-arch-flag">ЗАПИСЬ ВЫПУСКА №${currentEp.episodeNumber} · ${e(epBrandUpper)}</span>`}
             <span>${e(currentEp.dateLabelRu)} · ${e(roundTitle)} · ${currentEp.replicaCount} реплик · ${fmtDurationRu(currentEp.durationSec)} · ${e(genMethodLabel(currentEp.generatedBy))}</span>
           </div>
-          <span>Афиша: 00:01 МСК (${fmtCountdownRu(nextPosterSec)}) · Эфир: 00:05 МСК (${fmtCountdownRu(nextShowSec)})</span>
+          <span>Следующий (${e(nextSlotLabel)}): ${e(nextPosterTimeLabel)} (${fmtCountdownRu(nextPosterSec)}) → ${e(nextShowTimeLabel)} (${fmtCountdownRu(nextShowSec)})</span>
         </div>
 
         <div class="mtv-tagline" style="color:${e(th.accentSecondary || "#fbbf24")}">${e(th.tagline || "")}</div>
         <h1 class="mtv-title">${e(currentEp.title)}</h1>
         <div class="mtv-dedication">${e(th.dedicationTitle || "")}</div>
         <div class="mtv-sub">${e(th.dedicationSubtitle || currentEp.subtitle || "")}</div>
+        ${doubleInfo.isDoubleRoundDay ? `
+          <div style="margin-top:8px;font-size:12.5px;color:#fde047">
+            Сегодня 2 тура в один день: первый выпуск выходит отдельным слотом (${sc.secondSlotMode === "auto_on_round_or_time" ? `сразу после 1-го тура или в ${e(sc.secondSlotTime)} МСК` : `в ${e(sc.secondSlotTime)} МСК`}), второй — в 00:01 → 00:05 МСК.
+          </div>
+        ` : ""}
 
         <div class="mtv-poster-wrap">
           <div class="mtv-poster-frame">
             <img
               class="mtv-poster-img"
               src="${posterSrc}"
-              alt="Афиша программы Ночной разбор — выпуск №${currentEp.episodeNumber}"
+              alt="Афиша программы ${e(epBrand)} — выпуск №${currentEp.episodeNumber}"
               referrerPolicy="no-referrer"
               onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';"
             />
             <div class="mtv-poster-fallback" style="display:none">
-              <div style="font:700 14px Unbounded,sans-serif;color:#fde047;margin-bottom:6px">МАТЧ ТВ · НОЧНОЙ РАЗБОР</div>
+              <div style="font:700 14px Unbounded,sans-serif;color:#fde047;margin-bottom:6px">МАТЧ ТВ · ${e(epBrandUpper)}</div>
               <div>Афиша выпуска №${currentEp.episodeNumber} · ${e(roundTitle)}</div>
-              <div style="color:#94a3b8;margin-top:4px">Эфир в 00:05 МСК</div>
+              <div style="color:#94a3b8;margin-top:4px">Афиша: ${e(epPosterTime)} · Эфир: ${e(epStartTime)}</div>
             </div>
           </div>
           <div>
@@ -634,10 +708,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
         <div class="mtv-admin-bar">
           <div class="mtv-admin-row">
             ${renderRoundSelectHtml(availableRounds)}
-            <button class="btn sm alt" id="mtv_gen_poster" style="white-space:nowrap">Выпустить афишу 00:01 (ИИ)</button>
+            ${renderSlotSelectHtml()}
+            <button class="btn sm alt" id="mtv_gen_poster" style="white-space:nowrap">Выпустить афишу (ИИ)</button>
             <button class="btn sm" id="mtv_gen_now" style="background:#dc2626;white-space:nowrap">Сгенерировать выпуск по туру (ИИ)</button>
             <button class="btn sm alt" id="mtv_replay_live_srv" style="white-space:nowrap">${pb.isPosterWaiting ? "Запустить этот выпуск с 00:00" : "Перезапустить прямой эфир"}</button>
           </div>
+          ${renderScheduleRowHtml()}
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:#e2e8f0;font-weight:500;font-size:12.5px;width:auto">
             <input type="checkbox" id="mtv_pub_tg" style="width:auto" checked> Дублировать в Telegram «Матч ТВ»
           </label>
@@ -666,13 +742,13 @@ async function renderMatchTvPage(appEl: HTMLElement) {
           ${hideSpoilersInPreShow ? `
             <div class="mtv-preshow-box">
               <div class="mtv-meta-strip" style="margin-bottom:8px">
-                <span style="color:#fde047;font-weight:700">АФИША ОПУБЛИКОВАНА В 00:01 МСК</span>
-                <span>Старт эфира ровно в 00:05 МСК</span>
+                <span style="color:#fde047;font-weight:700">АФИША ОПУБЛИКОВАНА В ${e(epPosterTime)}</span>
+                <span>Старт эфира ровно в ${e(epStartTime)}</span>
               </div>
               <div style="font:700 16px Unbounded,sans-serif;margin-bottom:6px">${e(th.dedicationTitle || "")}</div>
               <div class="small" style="color:#cbd5e1;line-height:1.55">
                 Выпуск №${currentEp.episodeNumber} по туру <b>${e(roundTitle)}</b> готов (${currentEp.replicaCount} реплик, ${fmtDurationRu(currentEp.durationSec)} в 7 блоках).
-                Чтобы сохранить интригу до начала эфира, счёта разобранных матчей и прогнозы экспертов скрыты до 00:05 МСК. Вы можете дождаться эфира или открыть стенограмму досрочно кнопками выше.
+                Чтобы сохранить интригу до начала эфира, счёта разобранных матчей и прогнозы экспертов скрыты до ${e(epStartTime)}. Вы можете дождаться эфира или открыть стенограмму досрочно кнопками выше.
               </div>
             </div>
           ` : ""}
@@ -725,7 +801,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
                   </div>
                 `;
               }).join("")}
-              ${!displayLines.length ? `<div class="empty">${hideSpoilersInPreShow ? "Афиша программы опубликована. Эфир стартует в 00:05 МСК — или нажмите «Показать весь разбор» / «Предпросмотр эфира» выше." : "Реплики ещё впереди по ходу эфира или не подходят под фильтр."}</div>` : ""}
+              ${!displayLines.length ? `<div class="empty">${hideSpoilersInPreShow ? `Афиша программы опубликована. Эфир стартует в ${e(epStartTime)} — или нажмите «Показать весь разбор» / «Предпросмотр эфира» выше.` : "Реплики ещё впереди по ходу эфира или не подходят под фильтр."}</div>` : ""}
             </div>
           </div>
         </div>
@@ -734,11 +810,11 @@ async function renderMatchTvPage(appEl: HTMLElement) {
           ${hideSpoilersInPreShow ? `
             <div class="panel">
               <h3>Матчи тура в разборе: ${e(roundTitle)}</h3>
-              <div class="small muted" style="margin-bottom:10px">Счёта и переломные моменты откроются в эфире в 00:05 МСК — без спойлеров на афише.</div>
+              <div class="small muted" style="margin-bottom:10px">Счёта и переломные моменты откроются в эфире в ${e(epStartTime)} — без спойлеров на афише.</div>
               ${(focusedRound?.matchPairs || []).length ? focusedRound.matchPairs.map((mp: any) => `
                 <div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px">
                   <div style="font-weight:600;font-size:13px">${e(mp.homeName)} — ${e(mp.awayName)}</div>
-                  <span class="small muted">${mp.derby ? "Дерби" : "В эфире 00:05"}</span>
+                  <span class="small muted">${mp.derby ? "Дерби" : `В эфире ${e(epStartTime)}`}</span>
                 </div>
               `).join("") : `<div class="empty">Список матчей тура появится к началу эфира.</div>`}
             </div>
@@ -861,17 +937,23 @@ async function renderMatchTvPage(appEl: HTMLElement) {
           </div>
 
           <div class="panel">
-            <h3>Архив выпусков (00:01 → 00:05 МСК)</h3>
-            ${archiveMeta.map((ep: any) => `
+            <h3>Архив выпусков</h3>
+            ${archiveMeta.map((ep: any) => {
+              const epSlotTime = ep.posterTimeLabel && ep.scheduledStartLabel
+                ? `${ep.posterTimeLabel.replace(" МСК", "")} → ${ep.scheduledStartLabel}`
+                : "00:01 → 00:05 МСК";
+              const epSlotName = ep.showBrand || (ep.slotType === "daytime" ? "Дневной разбор" : "Ночной разбор");
+              return `
               <div class="row sp" style="padding:7px 0;border-bottom:1px solid var(--line);gap:8px">
                 <div style="min-width:0">
-                  <div style="font-weight:600;font-size:13px">№${ep.episodeNumber} · ${e(ep.dateLabelRu)}${ep.focusedRoundTitle ? ` · ${e(ep.focusedRoundTitle)}` : ""}</div>
+                  <div style="font-weight:600;font-size:13px">№${ep.episodeNumber} · ${e(ep.dateLabelRu)} · ${e(epSlotName)} (${e(epSlotTime)})${ep.focusedRoundTitle ? ` · ${e(ep.focusedRoundTitle)}` : ""}</div>
                   <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(ep.dedicationTitle || "")}</div>
                   <div class="small muted" style="font-variant-numeric:tabular-nums">${ep.replicaCount} реплик · ${fmtDurationRu(ep.durationSec)} · ${e(genMethodLabel(ep.generatedBy))}</div>
                 </div>
                 <button class="btn sm ${ep.id === currentEp.id ? "" : "alt"}" data-load-ep="${e(ep.id)}" style="white-space:nowrap">${ep.id === currentEp.id ? "Открыт" : "Открыть"}</button>
               </div>
-            `).join("")}
+            `;
+            }).join("")}
           </div>
         </div>
       </div>
@@ -888,12 +970,57 @@ async function renderMatchTvPage(appEl: HTMLElement) {
       };
     }
 
+    const slotSelect = document.getElementById("mtv_slot_select") as HTMLSelectElement | null;
+    if (slotSelect) {
+      slotSelect.onchange = () => {
+        selectedSlotType = slotSelect.value === "daytime" ? "daytime" : "midnight";
+      };
+    }
+
+    const schedModeEl = document.getElementById("mtv_sched_mode") as HTMLSelectElement | null;
+    const schedTimeEl = document.getElementById("mtv_sched_time") as HTMLInputElement | null;
+    if (schedModeEl && schedTimeEl) {
+      schedModeEl.onchange = () => {
+        schedTimeEl.disabled = schedModeEl.value === "disabled";
+      };
+    }
+
+    const saveSchedBtn = document.getElementById("mtv_save_sched") as HTMLButtonElement | null;
+    if (saveSchedBtn) {
+      saveSchedBtn.onclick = async () => {
+        const modeVal = (document.getElementById("mtv_sched_mode") as HTMLSelectElement | null)?.value || "auto_on_round_or_time";
+        const timeVal = (document.getElementById("mtv_sched_time") as HTMLInputElement | null)?.value || "18:00";
+        saveSchedBtn.disabled = true;
+        try {
+          const res = await api("/admin/tv/schedule", {
+            secondSlotMode: modeVal,
+            secondSlotTime: timeVal,
+          });
+          schedSaveMsg = "Сохранено";
+          toast(res?.message || "График второго выпуска сохранён!");
+          data = await api("/tv/current");
+          serverOffsetMs = data?.serverNow ? data.serverNow - Date.now() : 0;
+          renderAll();
+        } catch (err: any) {
+          toast(err?.message || "Не удалось сохранить график", true);
+          saveSchedBtn.disabled = false;
+        }
+      };
+    }
+
     const genPosterBtn = document.getElementById("mtv_gen_poster") as HTMLButtonElement | null;
     if (genPosterBtn) {
       genPosterBtn.onclick = async () => {
         const pubTg = Boolean((document.getElementById("mtv_pub_tg") as HTMLInputElement | null)?.checked);
         const rk = (document.getElementById("mtv_round_select") as HTMLSelectElement | null)?.value || selectedRoundKey;
+        const st: "midnight" | "daytime" =
+          ((document.getElementById("mtv_slot_select") as HTMLSelectElement | null)?.value as any) === "daytime"
+            ? "daytime"
+            : "midnight";
+        const customTime = (document.getElementById("mtv_sched_time") as HTMLInputElement | null)?.value || undefined;
+        selectedSlotType = st;
         genErrorMsg = "";
+        schedSaveMsg = "";
         genPosterBtn.disabled = true;
         genPosterBtn.textContent = "Генерируем афишу ИИ…";
         try {
@@ -901,10 +1028,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
             mode: "poster_only",
             useAi: true,
             airLive: false,
+            slotType: st,
+            posterTime: st === "daytime" ? customTime : undefined,
             roundKey: rk || undefined,
             publishTelegram: pubTg,
           });
-          toast(res?.message || "ИИ-афиша выпуска 00:01 создана!");
+          toast(res?.message || "ИИ-афиша выпуска создана!");
           data = await api("/tv/current");
           currentEp = data?.episode || res?.episode;
           serverOffsetMs = data?.serverNow ? data.serverNow - Date.now() : 0;
@@ -926,7 +1055,14 @@ async function renderMatchTvPage(appEl: HTMLElement) {
       genBtn.onclick = async () => {
         const pubTg = Boolean((document.getElementById("mtv_pub_tg") as HTMLInputElement | null)?.checked);
         const rk = (document.getElementById("mtv_round_select") as HTMLSelectElement | null)?.value || selectedRoundKey;
+        const st: "midnight" | "daytime" =
+          ((document.getElementById("mtv_slot_select") as HTMLSelectElement | null)?.value as any) === "daytime"
+            ? "daytime"
+            : "midnight";
+        const customTime = (document.getElementById("mtv_sched_time") as HTMLInputElement | null)?.value || undefined;
+        selectedSlotType = st;
         genErrorMsg = "";
+        schedSaveMsg = "";
         genBtn.disabled = true;
         genBtn.textContent = "ИИ пишет разбор тура (115–150 реплик)…";
         try {
@@ -934,10 +1070,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
             mode: "launch",
             useAi: true,
             airLive: true,
+            slotType: st,
+            posterTime: st === "daytime" ? customTime : undefined,
             roundKey: rk || undefined,
             publishTelegram: pubTg,
           });
-          toast(res?.message || "ИИ-выпуск «Ночного разбора» запущен в эфир!");
+          toast(res?.message || "ИИ-выпуск «Матч ТВ» запущен в эфир!");
           data = await api("/tv/current");
           currentEp = data?.episode || res?.episode;
           serverOffsetMs = data?.serverNow ? data.serverNow - Date.now() : 0;
