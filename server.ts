@@ -35120,6 +35120,15 @@ function getMatchTvCtx(): MatchTvShowContext {
     llmJSON: (sys, user, opts) => llmJSON(sys, user, opts),
     runWithAiCtx: (cap, fn) => aiCtx.run({ ai: true, calls: 0, cap }, fn),
     renderSvgToPngBuffer: (svg, width) => channelsCtrl!.renderSvgToPngBuffer(svg, width),
+    resolveTeamLogoUri: async (teamIdOrName: string) => {
+      if (!channelsCtrl || typeof channelsCtrl.resolveLogoDataUri !== "function") return undefined;
+      const needle = String(teamIdOrName || "").trim().toLowerCase();
+      const tObj = team(teamIdOrName) || db.teams?.find((c: any) => String(c.name || "").toLowerCase() === needle);
+      const name = tObj?.name || teamIdOrName;
+      const logo = tObj ? teamLogo(tObj.id) : getTeamLogo(name);
+      return await channelsCtrl.resolveLogoDataUri(logo, name, getTeamColors(name));
+    },
+    getTeamColors: (teamName: string) => getTeamColors(teamName),
     isTelegramNightlyShowEnabled: () => {
       const cfg = channelsCtrl?.getChannelSpecs()?.matchtv;
       const creds = channelsCtrl?.resolveChannelCredentials("matchtv");

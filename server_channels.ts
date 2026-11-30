@@ -2158,5 +2158,6 @@ export function createChannelsController(ctx: ChannelsServerContext) {
     resolveChannelCredentials,
     collectDailyItemsForComp,
     renderSvgToPngBuffer,
+    resolveLogoDataUri,
   };
 }

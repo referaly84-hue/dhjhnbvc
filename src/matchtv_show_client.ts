@@ -20,12 +20,34 @@ function ensureMatchTvStyles() {
     .mtv-hero {
       color: #f8fafc;
       border-radius: 16px;
-      padding: 22px 24px;
+      padding: 24px 26px;
       margin-bottom: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 14px 32px rgba(9, 14, 26, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 18px 40px rgba(7, 11, 22, 0.34);
       position: relative;
       overflow: hidden;
+      background-size: cover;
+      background-position: center;
+    }
+    .mtv-hero-bg-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      opacity: 0.64;
+      filter: saturate(1.25) contrast(1.06);
+    }
+    .mtv-hero-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(120deg, rgba(6, 10, 20, 0.80) 0%, rgba(10, 16, 32, 0.46) 52%, rgba(6, 10, 20, 0.82) 100%);
+    }
+    .mtv-hero-inner {
+      position: relative;
+      z-index: 1;
     }
     .mtv-meta-strip {
       display: flex;
@@ -75,8 +97,8 @@ function ensureMatchTvStyles() {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #e2e8f0;
       font-size: 12px;
       font-weight: 700;
@@ -91,34 +113,35 @@ function ensureMatchTvStyles() {
       margin-top: 12px;
     }
     .mtv-title {
-      font: 800 clamp(20px, 2.3vw, 26px)/1.22 Unbounded, sans-serif;
+      font: 800 clamp(22px, 2.5vw, 30px)/1.2 Unbounded, sans-serif;
       margin: 6px 0 4px;
       color: #ffffff;
       text-wrap: balance;
     }
     .mtv-dedication {
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 700;
       color: #fef08a;
       margin-bottom: 4px;
     }
     .mtv-sub {
       font-size: 13.5px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       line-height: 1.5;
     }
     .mtv-poster-wrap {
       margin-top: 16px;
       display: grid;
-      grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
-      gap: 16px;
-      align-items: stretch;
-      background: rgba(9, 14, 26, 0.58);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 12px;
-      padding: 14px;
+      grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      background: rgba(6, 10, 20, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
     }
-    @media (max-width: 820px) {
+    @media (max-width: 920px) {
       .mtv-poster-wrap {
         grid-template-columns: 1fr;
       }
@@ -127,13 +150,19 @@ function ensureMatchTvStyles() {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      border-radius: 9px;
+      border-radius: 10px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: zoom-in;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .mtv-poster-frame:hover {
+      transform: translateY(-2px);
     }
     .mtv-poster-img {
       width: 100%;
@@ -142,27 +171,80 @@ function ensureMatchTvStyles() {
       display: block;
     }
     .mtv-poster-fallback {
-      padding: 16px;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       text-align: center;
-      color: #e2e8f0;
+      color: #f8fafc;
       font-size: 13px;
-      line-height: 1.4;
+      line-height: 1.45;
+      background-size: cover;
+      background-position: center;
+    }
+    .mtv-poster-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
     }
     .mtv-agenda-list {
-      margin: 8px 0 0;
+      margin: 10px 0 0;
       padding: 0;
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 5px;
     }
     .mtv-agenda-list li {
-      font-size: 12.5px;
-      color: #e2e8f0;
-      padding: 5px 9px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13px;
+      color: #f1f5f9;
+      padding: 7px 2px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      line-height: 1.4;
+    }
+    .mtv-agenda-list li:last-child {
+      border-bottom: none;
+    }
+    .mtv-agenda-num {
+      font: 700 11.5px "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .mtv-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(3, 6, 14, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .mtv-lightbox-inner {
+      max-width: 1120px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mtv-lightbox-img {
+      width: 100%;
+      height: auto;
+      max-height: 84vh;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .mtv-prog-track {
       width: 100%;
@@ -396,6 +478,21 @@ function genMethodLabel(generatedBy?: string): string {
   return "Резервный сценарий";
 }
 
+function resolveClientArtwork(ep?: any): string {
+  if (ep?.artworkUrl) return String(ep.artworkUrl);
+  const tid = ep?.theme?.id;
+  if (ep?.slotType === "daytime" || tid === "fnl_cup_grit") {
+    return "/src/assets/images/poster_daytime_golden_1796060064270.jpg";
+  }
+  if (tid === "crown_race") {
+    return "/src/assets/images/poster_emerald_crown_1796060063410.jpg";
+  }
+  if (tid === "moments_var" || tid === "scorers_spotlight") {
+    return "/src/assets/images/poster_studio_azure_1796060063270.jpg";
+  }
+  return "/src/assets/images/poster_night_derby_1796060063361.jpg";
+}
+
 async function renderMatchTvPage(appEl: HTMLElement) {
   const APP = (window as any).__RPL_APP__;
   if (!APP) return;
@@ -545,8 +642,12 @@ async function renderMatchTvPage(appEl: HTMLElement) {
     }
 
     if (!currentEp) {
+      const emptyHeroArt = "/src/assets/images/poster_studio_azure_1796060063270.jpg";
       appEl.innerHTML = `
         <div class="mtv-hero" style="background:linear-gradient(135deg,#090e1a 0%,#121c30 58%,#2a0d16 100%)">
+          <img class="mtv-hero-bg-art" src="${emptyHeroArt}" alt="" aria-hidden="true" referrerPolicy="no-referrer" />
+          <div class="mtv-hero-scrim"></div>
+          <div class="mtv-hero-inner">
           <div class="mtv-meta-strip">
             <span>Следующий выпуск (${e(nextSlotLabel)}): афиша <b>${e(nextPosterTimeLabel)}</b> · эфир <b>${e(nextShowTimeLabel)}</b></span>
             <span>До афиши: <b>${fmtCountdownRu(nextPosterSec)}</b> · До эфира: <b>${fmtCountdownRu(nextShowSec)}</b></span>
@@ -588,6 +689,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
               Выпуск ещё не сформирован. Войдите как администратор, чтобы запустить ИИ-генерацию разбора конкретного тура, или дождитесь плановой афиши.
             </div>
           `}
+          </div>
         </div>
         <div class="panel">
           <h3>Состав экспертов студии «Матч ТВ»</h3>
@@ -640,10 +742,14 @@ async function renderMatchTvPage(appEl: HTMLElement) {
       ? currentEp.posterAgenda
       : (currentEp.highlights || []);
 
-    const posterSrc = `/api/tv/poster/${encodeURIComponent(currentEp.id)}.png?v=${encodeURIComponent(String(currentEp.posterPublishedAt || currentEp.createdAt || 1))}`;
+    const posterSrc = `/api/tv/poster/${encodeURIComponent(currentEp.id)}.png?v=${encodeURIComponent(String(currentEp.posterPublishedAt || currentEp.createdAt || 1))}&r=4`;
+    const epArtUrl = resolveClientArtwork(currentEp);
 
     appEl.innerHTML = `
       <div class="mtv-hero" style="background:linear-gradient(135deg,${e(th.bgStart)} 0%,${e(th.bgMid)} 56%,${e(th.bgEnd)} 100%)">
+        <img class="mtv-hero-bg-art" src="${e(epArtUrl)}" alt="" aria-hidden="true" referrerPolicy="no-referrer" />
+        <div class="mtv-hero-scrim"></div>
+        <div class="mtv-hero-inner">
         <div class="mtv-meta-strip">
           <div class="row" style="gap:10px;flex-wrap:wrap">
             ${pb.isAirLive
@@ -669,25 +775,34 @@ async function renderMatchTvPage(appEl: HTMLElement) {
         ` : ""}
 
         <div class="mtv-poster-wrap">
-          <div class="mtv-poster-frame">
-            <img
-              class="mtv-poster-img"
-              src="${posterSrc}"
-              alt="Афиша программы ${e(epBrand)} — выпуск №${currentEp.episodeNumber}"
-              referrerPolicy="no-referrer"
-              onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';"
-            />
-            <div class="mtv-poster-fallback" style="display:none">
-              <div style="font:700 14px Unbounded,sans-serif;color:#fde047;margin-bottom:6px">МАТЧ ТВ · ${e(epBrandUpper)}</div>
-              <div>Афиша выпуска №${currentEp.episodeNumber} · ${e(roundTitle)}</div>
-              <div style="color:#94a3b8;margin-top:4px">Афиша: ${e(epPosterTime)} · Эфир: ${e(epStartTime)}</div>
+          <div>
+            <div class="mtv-poster-frame" id="mtv_poster_open" title="Нажмите, чтобы открыть афишу крупно">
+              <img
+                class="mtv-poster-img"
+                src="${posterSrc}"
+                alt="Афиша программы ${e(epBrand)} — выпуск №${currentEp.episodeNumber}"
+                referrerPolicy="no-referrer"
+                onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"
+              />
+              <div class="mtv-poster-fallback" style="display:none;background-image:linear-gradient(rgba(6,10,20,0.62),rgba(6,10,20,0.82)),url('${e(epArtUrl)}')">
+                <div style="font:800 16px Unbounded,sans-serif;color:#fde047;margin-bottom:6px">МАТЧ ТВ · ${e(epBrandUpper)}</div>
+                <div style="font-weight:700">Афиша выпуска №${currentEp.episodeNumber} · ${e(roundTitle)}</div>
+                <div style="color:#cbd5e1;margin-top:4px">Афиша: ${e(epPosterTime)} · Эфир: ${e(epStartTime)}</div>
+              </div>
+            </div>
+            <div class="mtv-poster-actions">
+              <button type="button" class="btn sm alt" id="mtv_zoom_poster" style="white-space:nowrap">Открыть афишу крупно</button>
+              <a class="btn sm alt" href="${posterSrc}" download="afisha-matchtv-${currentEp.episodeNumber}.png" style="white-space:nowrap;text-decoration:none">Скачать PNG</a>
             </div>
           </div>
           <div>
-            <div style="font:700 12px Unbounded,sans-serif;color:${e(th.accentSecondary || "#fde047")};margin-bottom:6px">${e(currentEp.posterHeadline || "АФИША ПРОГРАММЫ БЕЗ СПОЙЛЕРОВ")}</div>
+            <div style="font:700 12.5px Unbounded,sans-serif;color:${e(th.accentSecondary || "#fde047")};margin-bottom:6px">${e(currentEp.posterHeadline || "АФИША ПРОГРАММЫ БЕЗ СПОЙЛЕРОВ")}</div>
             <div class="mtv-sub" style="color:#e2e8f0;margin-bottom:8px">${e(currentEp.posterPreviewText || th.dedicationSubtitle || "")}</div>
             <ul class="mtv-agenda-list">
-              ${posterAgenda.slice(0, 5).map((item: string) => `<li>${e(item)}</li>`).join("")}
+              ${posterAgenda.slice(0, 5).map((item: string, idx: number) => {
+                const clean = String(item || "").replace(/^0?\d+\.\s*/, "");
+                return `<li><span class="mtv-agenda-num" style="color:${e(idx % 2 === 0 ? (th.accentSecondary || "#fbbf24") : (th.accentPrimary || "#ef4444"))}">0${idx + 1}</span><span>${e(clean)}</span></li>`;
+              }).join("")}
             </ul>
           </div>
         </div>
@@ -719,6 +834,7 @@ async function renderMatchTvPage(appEl: HTMLElement) {
           </label>
           ${genErrorMsg ? `<div class="mtv-error-box">${e(genErrorMsg)}</div>` : ""}
         </div>` : ""}
+        </div>
       </div>
 
       <div class="mtv-cast-grid">
@@ -1185,6 +1301,39 @@ async function renderMatchTvPage(appEl: HTMLElement) {
         }
       };
     });
+
+    const openPosterZoom = () => {
+      if (!currentEp) return;
+      const existing = document.getElementById("mtv_poster_modal");
+      if (existing) existing.remove();
+      const src = `/api/tv/poster/${encodeURIComponent(currentEp.id)}.png?v=${encodeURIComponent(String(currentEp.posterPublishedAt || currentEp.createdAt || 1))}&r=4`;
+      const modal = document.createElement("div");
+      modal.id = "mtv_poster_modal";
+      modal.className = "mtv-lightbox";
+      modal.innerHTML = `
+        <div class="mtv-lightbox-inner">
+          <div class="row sp" style="color:#f8fafc;gap:10px;flex-wrap:wrap">
+            <span style="font-weight:700;font-size:14px">${e(currentEp.title || "Афиша программы")}</span>
+            <div class="row" style="gap:8px">
+              <a class="btn sm alt" href="${src}" download="afisha-matchtv-${currentEp.episodeNumber}.png" style="text-decoration:none;white-space:nowrap">Скачать PNG</a>
+              <button type="button" class="btn sm" id="mtv_poster_modal_close" style="white-space:nowrap">Закрыть ✕</button>
+            </div>
+          </div>
+          <img class="mtv-lightbox-img" src="${src}" alt="Афиша выпуска крупно" referrerPolicy="no-referrer" />
+        </div>
+      `;
+      document.body.appendChild(modal);
+      const closeModal = () => modal.remove();
+      document.getElementById("mtv_poster_modal_close")?.addEventListener("click", closeModal);
+      modal.addEventListener("click", (ev) => {
+        if (ev.target === modal) closeModal();
+      });
+    };
+
+    const zoomBtn = document.getElementById("mtv_zoom_poster");
+    if (zoomBtn) zoomBtn.onclick = openPosterZoom;
+    const posterBox = document.getElementById("mtv_poster_open");
+    if (posterBox) posterBox.onclick = openPosterZoom;
   };
 
   renderAll();

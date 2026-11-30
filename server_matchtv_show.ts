@@ -1,4 +1,7 @@
 import type { Express, Request, Response } from "express";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 export interface MatchTvExpertProfile {
   id: string;
@@ -100,6 +103,8 @@ export interface MatchTvPlayedRoundMeta {
   latestDate: string;
   matchPairs: Array<{
     fixtureId: string;
+    homeId?: string;
+    awayId?: string;
     homeName: string;
     awayName: string;
     compLabel: string;
@@ -124,6 +129,7 @@ export interface MatchTvEpisode {
   showBrand?: string;
   posterTimeLabel?: string;
   plannedAirAt?: number;
+  artworkUrl?: string;
   title: string;
   subtitle: string;
   theme: MatchTvThemeSpec;
@@ -211,6 +217,8 @@ export interface MatchTvShowContext {
   llmJSON: (sys: string, user: string, opts?: any) => Promise<any>;
   runWithAiCtx: <T>(cap: number, fn: () => Promise<T>) => Promise<T>;
   renderSvgToPngBuffer?: (svg: string, width?: number) => Promise<Buffer>;
+  resolveTeamLogoUri?: (teamIdOrName: string) => Promise<string | undefined>;
+  getTeamColors?: (teamName: string) => { primary: string; secondary: string };
   deliverShowToTelegram?: (payload: {
     episode: MatchTvEpisode;
     posterBuffer?: Buffer;
@@ -521,6 +529,51 @@ export function createMatchTvController(ctx: MatchTvShowContext) {
       scheduledStartLabel: "00:05 МСК",
       isNight: true,
     };
+  }
+
+  const backdropDataUriCache = new Map<string, string>();
+  const BASE_MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+  function resolvePosterArtworkInfo(themeId?: string, slotType?: "midnight" | "daytime"): { publicUrl: string; fileName: string } {
+    let fileName = "poster_night_derby_1796060063361.jpg";
+    if (slotType === "daytime" || themeId === "fnl_cup_grit") {
+      fileName = "poster_daytime_golden_1796060064270.jpg";
+    } else if (themeId === "crown_race") {
+      fileName = "poster_emerald_crown_1796060063410.jpg";
+    } else if (themeId === "moments_var" || themeId === "scorers_spotlight") {
+      fileName = "poster_studio_azure_1796060063270.jpg";
+    }
+    return {
+      publicUrl: `/src/assets/images/${fileName}`,
+      fileName,
+    };
+  }
+
+  function loadPosterArtworkDataUri(themeId?: string, slotType?: "midnight" | "daytime"): string | undefined {
+    const info = resolvePosterArtworkInfo(themeId, slotType);
+    const cached = backdropDataUriCache.get(info.fileName);
+    if (cached) return cached;
+    const candidates = [
+      path.join(BASE_MODULE_DIR, "src", "assets", "images", info.fileName),
+      path.join(process.cwd(), "src", "assets", "images", info.fileName),
+      path.join(BASE_MODULE_DIR, "dist", "src", "assets", "images", info.fileName),
+      path.join(process.cwd(), "dist", "src", "assets", "images", info.fileName),
+    ];
+    for (const fp of candidates) {
+      try {
+        if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+          const buf = fs.readFileSync(fp);
+          if (buf.length > 0) {
+            const uri = `data:image/jpeg;base64,${buf.toString("base64")}`;
+            backdropDataUriCache.set(info.fileName, uri);
+            return uri;
+          }
+        }
+      } catch {
+        /* try next path */
+      }
+    }
+    return undefined;
   }
 
   function ensureStore() {
@@ -853,6 +906,8 @@ export function createMatchTvController(ctx: MatchTvShowContext) {
         latestDate,
         matchPairs: sorted.map((f) => ({
           fixtureId: f.id,
+          homeId: f.home,
+          awayId: f.away,
           homeName: ctx.tn(f.home),
           awayName: ctx.tn(f.away),
           compLabel,
@@ -1136,9 +1191,9 @@ export function createMatchTvController(ctx: MatchTvShowContext) {
     snap: ReturnType<typeof collectStudioSnapshot>,
     slotMeta: EpisodeSlotMeta
   ): { theme: MatchTvThemeSpec; posterHeadline: string; posterPreviewText: string; posterAgenda: string[] } {
-    const derbyToday = snap.todayMatches.find((m) => m.derby) || snap.upcomingMatches.find((m) => m.derby);
-    const hasCup = snap.focusedRound?.comp === "cup" || snap.todayMatches.some((m) => m.comp === "cup");
-    const hasFnl = snap.focusedRound?.comp === "fnl" || snap.todayMatches.some((m) => m.comp === "fnl");
+    const derbyToday = snap.focusedRound?.matchPairs?.some((m) => m.derby) || snap.todayMatches.find((m) => m.derby);
+    const hasCup = snap.focusedRound?.comp === "cup";
+    const hasFnl = snap.focusedRound?.comp === "fnl";
     const roundTitle = snap.focusedRound?.displayTitle || "минувшего тура";
     const matchCount = snap.focusedRound?.playedCount || snap.doneMatches.length;
 
@@ -2196,7 +2251,8 @@ ${JSON.stringify(s.contextObj)}`
   }
 
   /**
-   * Рисует премиальную АФИШУ ПРОГРАММЫ «НОЧНОЙ РАЗБОР» (строго БЕЗ спойлеров!).
+   * Рисует живописную и красочную АФИШУ ПРОГРАММЫ «МАТЧ ТВ» (строго БЕЗ спойлеров!):
+   * с атмосферным артом стадиона/студии, реальными эмблемами клубов, цветами команд и световыми лучами.
    */
   async function renderShowPosterPng(episode: MatchTvEpisode): Promise<Buffer | undefined> {
     if (!ctx.renderSvgToPngBuffer) return undefined;
@@ -2211,45 +2267,82 @@ ${JSON.stringify(s.contextObj)}`
       : episode.acts.slice(0, 5).map((a, i) => `0${i + 1}. ${a.title}`)
     ).slice(0, 5);
 
-    const motifShift = (episode.episodeNumber * 73) % 240;
+    const bgArtworkUri = loadPosterArtworkDataUri(th.id, episode.slotType);
+    const brandUpper = (episode.showBrand || (episode.slotType === "daytime" ? "ДНЕВНОЙ РАЗБОР" : "НОЧНОЙ РАЗБОР")).toUpperCase();
+    const posterTime = episode.posterTimeLabel || "00:01 МСК";
+    const startTime = episode.scheduledStartLabel || "00:05 МСК";
 
-    // 6 карточек состава студии в одну линию
+    // Загружаем реальные эмблемы и клубные цвета для матчей афиши
+    const pairVisuals = await Promise.all(
+      matchPairs.map(async (m) => {
+        const homeLogo = ctx.resolveTeamLogoUri ? await ctx.resolveTeamLogoUri(m.homeId || m.homeName).catch(() => undefined) : undefined;
+        const awayLogo = ctx.resolveTeamLogoUri ? await ctx.resolveTeamLogoUri(m.awayId || m.awayName).catch(() => undefined) : undefined;
+        const hCol = ctx.getTeamColors ? ctx.getTeamColors(m.homeName) : { primary: th.accentPrimary, secondary: "#ffffff" };
+        const aCol = ctx.getTeamColors ? ctx.getTeamColors(m.awayName) : { primary: th.accentSecondary, secondary: "#ffffff" };
+        return { homeLogo, awayLogo, hCol, aCol };
+      })
+    );
+
+    // 6 выразительных карточек состава студии с цветной верхней полосой и свечением аватара
     const castChips = episode.cast.map((c, idx) => {
-      const x = 64 + idx * 180;
+      const x = 60 + idx * 182;
       const roleShort = c.isHost ? "Ведущий" : c.badge;
       return `
-        <rect x="${x}" y="264" width="170" height="46" rx="9" fill="rgba(15,23,42,0.86)" stroke="${c.accent}" stroke-width="1.5"/>
-        <circle cx="${x + 22}" cy="287" r="13" fill="${c.accent}"/>
-        <text x="${x + 22}" y="291" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="Liberation Sans">${ctx.esc(c.initials)}</text>
-        <text x="${x + 42}" y="284" fill="#f8fafc" font-size="13.5" font-weight="700" font-family="Liberation Sans">${ctx.esc(clampText(c.shortName, 14))}</text>
-        <text x="${x + 42}" y="300" fill="#94a3b8" font-size="10.5" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(roleShort, 16))}</text>
+        <g>
+          <rect x="${x}" y="256" width="172" height="52" rx="10" fill="rgba(8,13,26,0.84)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+          <rect x="${x + 12}" y="256" width="148" height="3" rx="1.5" fill="${c.accent}"/>
+          <circle cx="${x + 25}" cy="283" r="15" fill="${c.accent}" fill-opacity="0.22"/>
+          <circle cx="${x + 25}" cy="283" r="12.5" fill="${c.accent}"/>
+          <text x="${x + 25}" y="287" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Liberation Sans">${ctx.esc(c.initials)}</text>
+          <text x="${x + 45}" y="279" fill="#ffffff" font-size="13.5" font-weight="700" font-family="Liberation Sans">${ctx.esc(clampText(c.shortName, 14))}</text>
+          <text x="${x + 45}" y="295" fill="#cbd5e1" font-size="10.5" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(roleShort, 16))}</text>
+        </g>
       `;
     }).join("");
 
-    // Левая колонка афиши: МАТЧИ ТУРА В РАЗБОРЕ (СТРОГО БЕЗ СЧЁТА И СПОЙЛЕРОВ!)
+    // Левая колонка афиши: КРАСОЧНЫЕ КАРТОЧКИ МАТЧЕЙ ТУРА С ЭМБЛЕМАМИ (БЕЗ СЧЁТА И СПОЙЛЕРОВ!)
     const matchAnnouncementCards = matchPairs.map((m, i) => {
-      const y = 374 + i * 44;
-      const pairLabel = clampText(`${m.homeName} — ${m.awayName}`, 34);
-      const badgeText = m.derby ? "ДЕРБИ ТУРА" : "В РАЗБОРЕ";
-      const badgeColor = m.derby ? th.accentSecondary : "#94a3b8";
+      const y = 368 + i * 48;
+      const vis = pairVisuals[i];
+      const hName = clampText(m.homeName, 14);
+      const aName = clampText(m.awayName, 14);
+      const derbyGlow = m.derby ? `stroke="${th.accentSecondary}" stroke-width="1.6"` : `stroke="rgba(255,255,255,0.16)" stroke-width="1"`;
       return `
-        <rect x="64" y="${y}" width="516" height="38" rx="8" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)"/>
-        <text x="80" y="${y + 24}" fill="#f8fafc" font-size="14.5" font-weight="700" font-family="Liberation Sans">${ctx.esc(pairLabel)}</text>
-        <text x="564" y="${y + 24}" text-anchor="end" fill="${badgeColor}" font-size="11" font-weight="800" font-family="JetBrains Mono">${badgeText}</text>
+        <g>
+          <rect x="60" y="${y}" width="530" height="42" rx="10" fill="rgba(8,14,28,0.86)" ${derbyGlow}/>
+          <rect x="60" y="${y + 6}" width="4" height="30" rx="2" fill="${vis.hCol.primary}"/>
+          <rect x="586" y="${y + 6}" width="4" height="30" rx="2" fill="${vis.aCol.primary}"/>
+          ${vis.homeLogo
+            ? `<image href="${vis.homeLogo}" x="72" y="${y + 7}" width="28" height="28"/>`
+            : `<circle cx="86" cy="${y + 21}" r="12" fill="${vis.hCol.primary}"/><text x="86" y="${y + 25}" text-anchor="middle" fill="#fff" font-size="10" font-weight="800" font-family="Liberation Sans">${ctx.esc(hName.slice(0, 2).toUpperCase())}</text>`
+          }
+          <text x="108" y="${y + 26}" fill="#ffffff" font-size="14" font-weight="700" font-family="Liberation Sans">${ctx.esc(hName)}</text>
+          <rect x="299" y="${y + 10}" width="52" height="22" rx="6" fill="${m.derby ? th.accentPrimary : "rgba(255,255,255,0.10)"}"/>
+          <text x="325" y="${y + 25}" text-anchor="middle" fill="${m.derby ? "#ffffff" : th.accentSecondary}" font-size="10.5" font-weight="800" font-family="JetBrains Mono">${m.derby ? "ДЕРБИ" : "VS"}</text>
+          <text x="542" y="${y + 26}" text-anchor="end" fill="#ffffff" font-size="14" font-weight="700" font-family="Liberation Sans">${ctx.esc(aName)}</text>
+          ${vis.awayLogo
+            ? `<image href="${vis.awayLogo}" x="550" y="${y + 7}" width="28" height="28"/>`
+            : `<circle cx="564" cy="${y + 21}" r="12" fill="${vis.aCol.primary}"/><text x="564" y="${y + 25}" text-anchor="middle" fill="#fff" font-size="10" font-weight="800" font-family="Liberation Sans">${ctx.esc(aName.slice(0, 2).toUpperCase())}</text>`
+          }
+        </g>
       `;
     }).join("");
 
     const extraPairsNote = extraPairsCount > 0
-      ? `<text x="64" y="562" fill="#94a3b8" font-size="12" font-weight="600" font-family="Liberation Sans">+ ещё ${extraPairsCount} матч(а) этого тура в полном разборе эфира</text>`
+      ? `<text x="60" y="572" fill="#e2e8f0" font-size="12.5" font-weight="700" font-family="Liberation Sans">+ ещё ${extraPairsCount} матч(а) этого тура прозвучат в полном разборе студии</text>`
       : "";
 
-    // Правая колонка афиши: ПРОГРАММА ВЫПУСКА (без спойлеров)
+    // Правая колонка афиши: ПРОГРАММА ВЫПУСКА (с нумерацией и цветовой полосой)
     const agendaRows = agenda.map((item, i) => {
-      const y = 374 + i * 37;
-      const cleanItem = clampText(stripPosterSpoilers(item), 54);
+      const y = 374 + i * 38;
+      const cleanItem = clampText(stripPosterSpoilers(item).replace(/^0?\d+\.\s*/, ""), 46);
+      const numLabel = `0${i + 1}`;
       return `
-        <rect x="612" y="${y}" width="524" height="31" rx="7" fill="rgba(255,255,255,0.045)" stroke="rgba(255,255,255,0.10)"/>
-        <text x="628" y="${y + 20}" fill="#e2e8f0" font-size="13" font-weight="600" font-family="Liberation Sans">${ctx.esc(cleanItem)}</text>
+        <g>
+          <rect x="626" y="${y}" width="500" height="32" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.10)"/>
+          <text x="640" y="${y + 21}" fill="${i % 2 === 0 ? th.accentSecondary : th.accentPrimary}" font-size="13" font-weight="800" font-family="JetBrains Mono">${numLabel}</text>
+          <text x="668" y="${y + 21}" fill="#f1f5f9" font-size="13.5" font-weight="600" font-family="Liberation Sans">${ctx.esc(cleanItem)}</text>
+        </g>
       `;
     }).join("");
 
@@ -2258,46 +2351,84 @@ ${JSON.stringify(s.contextObj)}`
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="${th.bgStart}"/>
-      <stop offset="55%" stop-color="${th.bgMid}"/>
+      <stop offset="52%" stop-color="${th.bgMid}"/>
       <stop offset="100%" stop-color="${th.bgEnd}"/>
+    </linearGradient>
+    <linearGradient id="scrimV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060913" stop-opacity="0.58"/>
+      <stop offset="42%" stop-color="#070d1c" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#050811" stop-opacity="0.78"/>
+    </linearGradient>
+    <linearGradient id="scrimH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="${th.bgStart}" stop-opacity="0.62"/>
+      <stop offset="52%" stop-color="${th.bgMid}" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="${th.bgEnd}" stop-opacity="0.46"/>
     </linearGradient>
     <linearGradient id="accentBar" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="${th.accentPrimary}"/>
-      <stop offset="100%" stop-color="${th.accentSecondary}"/>
+      <stop offset="55%" stop-color="${th.accentSecondary}"/>
+      <stop offset="100%" stop-color="${th.accentPrimary}"/>
+    </linearGradient>
+    <linearGradient id="streakGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${th.accentPrimary}" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="${th.accentSecondary}" stop-opacity="0.02"/>
     </linearGradient>
   </defs>
+
+  <!-- Базовый глубокий градиент -->
   <rect width="1200" height="675" fill="url(#bg)"/>
-  <circle cx="${970 + (motifShift % 110)}" cy="110" r="260" fill="${th.accentPrimary}" opacity="0.14"/>
-  <circle cx="${150 + (motifShift % 90)}" cy="590" r="240" fill="${th.accentSecondary}" opacity="0.10"/>
-  <rect x="0" y="0" width="1200" height="6" fill="url(#accentBar)"/>
 
-  <rect x="64" y="34" width="250" height="36" rx="7" fill="${th.badgeBg}"/>
-  <text x="189" y="57" text-anchor="middle" fill="#ffffff" font-size="14.5" font-weight="800" font-family="Liberation Sans">МАТЧ ТВ · АФИША ПРОГРАММЫ</text>
+  <!-- Живописный арт стадиона / ночной студии -->
+  ${bgArtworkUri ? `<image href="${bgArtworkUri}" x="0" y="0" width="1200" height="675" preserveAspectRatio="xMidYMid slice"/>` : ""}
 
-  <rect x="328" y="34" width="234" height="36" rx="7" fill="rgba(255,255,255,0.09)" stroke="${th.accentSecondary}" stroke-width="1.4"/>
-  <text x="445" y="57" text-anchor="middle" fill="#fde047" font-size="14" font-weight="800" font-family="Liberation Sans">В ЭФИРЕ: ${ctx.esc(episode.scheduledStartLabel || "00:05 МСК")}</text>
+  <!-- Атмосферная broadcast-вуаль для идеального контраста текста -->
+  <rect width="1200" height="675" fill="url(#scrimV)"/>
+  <rect width="1200" height="675" fill="url(#scrimH)"/>
 
-  <text x="1136" y="57" text-anchor="end" fill="#e2e8f0" font-size="16" font-weight="700" font-family="Liberation Sans">ВЫПУСК №${episode.episodeNumber} · ${ctx.esc(episode.dateLabelRu)}</text>
+  <!-- Динамичные диагональные лучи телеэфира и контур поля -->
+  <polygon points="790,0 1200,0 1200,320 640,0" fill="url(#streakGlow)"/>
+  <polygon points="940,0 1010,0 740,675 670,675" fill="${th.accentSecondary}" opacity="0.06"/>
+  <circle cx="1010" cy="240" r="170" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+  <circle cx="1010" cy="240" r="8" fill="${th.accentSecondary}" opacity="0.28"/>
 
-  <text x="64" y="102" fill="${th.accentSecondary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.tagline), 72))}</text>
-  <text x="64" y="150" fill="#ffffff" font-size="42" font-weight="800" font-family="Liberation Sans">${ctx.esc((episode.showBrand || (episode.slotType === "daytime" ? "ДНЕВНОЙ РАЗБОР" : "НОЧНОЙ РАЗБОР")).toUpperCase())}</text>
+  <!-- Верхняя яркая световая линия -->
+  <rect x="0" y="0" width="1200" height="7" fill="url(#accentBar)"/>
 
-  <rect x="64" y="166" width="1072" height="1" fill="rgba(255,255,255,0.14)"/>
-  <text x="64" y="196" fill="#fde047" font-size="20" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationTitle), 68))}</text>
-  <text x="64" y="224" fill="#cbd5e1" font-size="15" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationSubtitle), 92))}</text>
-  <text x="64" y="248" fill="#94a3b8" font-size="13" font-weight="700" font-family="Liberation Sans">В СТУДИИ СЕГОДНЯ · ${ctx.esc(roundTitle.toUpperCase())}</text>
+  <!-- Бродкаст-плашка канала + время эфира + номер выпуска -->
+  <rect x="60" y="30" width="270" height="36" rx="7" fill="url(#accentBar)"/>
+  <text x="195" y="53" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800" font-family="Liberation Sans">МАТЧ ТВ · АФИША ПРОГРАММЫ</text>
+
+  <rect x="342" y="30" width="236" height="36" rx="7" fill="rgba(8,14,28,0.82)" stroke="${th.accentSecondary}" stroke-width="1.6"/>
+  <text x="460" y="53" text-anchor="middle" fill="#fde047" font-size="14" font-weight="800" font-family="Liberation Sans">В ЭФИРЕ: ${ctx.esc(startTime)}</text>
+
+  <text x="1140" y="53" text-anchor="end" fill="#f8fafc" font-size="15.5" font-weight="700" font-family="Liberation Sans">ВЫПУСК №${episode.episodeNumber} · АФИША ${ctx.esc(posterTime)} · ${ctx.esc(episode.dateLabelRu)}</text>
+
+  <!-- Заголовок шоу с объёмной тенью -->
+  <text x="60" y="98" fill="${th.accentSecondary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.tagline), 74))}</text>
+  <text x="62" y="150" fill="#000000" fill-opacity="0.55" font-size="46" font-weight="800" font-family="Liberation Sans">${ctx.esc(brandUpper)}</text>
+  <text x="60" y="147" fill="#ffffff" font-size="46" font-weight="800" font-family="Liberation Sans">${ctx.esc(brandUpper)}</text>
+
+  <rect x="60" y="164" width="1080" height="2" fill="url(#accentBar)" opacity="0.65"/>
+  <text x="60" y="194" fill="#fde047" font-size="21" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationTitle), 68))}</text>
+  <text x="60" y="220" fill="#e2e8f0" font-size="15" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationSubtitle), 92))}</text>
+  <text x="60" y="244" fill="${th.accentPrimary}" font-size="12.5" font-weight="800" font-family="Liberation Sans">СОСТАВ СТУДИИ · ${ctx.esc(roundTitle.toUpperCase())}</text>
 
   ${castChips}
 
-  <text x="64" y="354" fill="${th.accentSecondary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">МАТЧИ ТУРА В РАЗБОРЕ (${episode.focusedRound?.playedCount || matchPairs.length})</text>
-  ${matchAnnouncementCards || `<rect x="64" y="374" width="516" height="44" rx="8" fill="rgba(255,255,255,0.05)"/><text x="80" y="401" fill="#cbd5e1" font-size="14" font-family="Liberation Sans">Большой тактический разбор тура, голов и спорных эпизодов</text>`}
+  <!-- Левая секция: пары тура -->
+  <text x="60" y="349" fill="#fde047" font-size="13.5" font-weight="800" font-family="Liberation Sans">МАТЧИ ТУРА В РАЗБОРЕ (${episode.focusedRound?.playedCount || matchPairs.length})</text>
+  ${matchAnnouncementCards || `<rect x="60" y="368" width="530" height="44" rx="10" fill="rgba(8,14,28,0.84)" stroke="rgba(255,255,255,0.16)"/><text x="80" y="395" fill="#e2e8f0" font-size="14" font-weight="600" font-family="Liberation Sans">Большой разбор всех игр, ярких эпизодов и раскладов тура</text>`}
   ${extraPairsNote}
 
-  <text x="612" y="354" fill="${th.accentPrimary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">В ПРОГРАММЕ ВЫПУСКА · 7 БЛОКОВ</text>
+  <!-- Правая секция: стеклянная карточка программы -->
+  <rect x="610" y="330" width="532" height="244" rx="12" fill="rgba(6,10,22,0.80)" stroke="${th.accentPrimary}" stroke-opacity="0.45" stroke-width="1.3"/>
+  <text x="626" y="355" fill="#ffffff" font-size="13.5" font-weight="800" font-family="Liberation Sans">В ПРОГРАММЕ ВЫПУСКА · 7 БЛОКОВ</text>
   ${agendaRows}
 
-  <rect x="64" y="582" width="1072" height="54" rx="11" fill="rgba(15,23,42,0.88)" stroke="rgba(255,255,255,0.16)"/>
-  <text x="86" y="615" fill="#ffffff" font-size="16" font-weight="700" font-family="Liberation Sans">СМОТРИТЕ В ${ctx.esc(episode.scheduledStartLabel || "00:05 МСК")} · ${min} МИН ${String(sec).padStart(2, "0")} СЕК · ${episode.replicaCount} РЕПЛИК · ПОЛНЫЙ РАЗБОР ТУРА БЕЗ СПОЙЛЕРОВ</text>
+  <!-- Нижний эфирный баннер -->
+  <rect x="60" y="590" width="1080" height="54" rx="11" fill="rgba(6,10,22,0.92)" stroke="url(#accentBar)" stroke-width="1.5"/>
+  <rect x="60" y="590" width="8" height="54" rx="4" fill="${th.accentPrimary}"/>
+  <text x="86" y="623" fill="#ffffff" font-size="16" font-weight="700" font-family="Liberation Sans">СТАРТ ЭФИРА В ${ctx.esc(startTime)} · ${min} МИН ${String(sec).padStart(2, "0")} СЕК · ${episode.replicaCount} РЕПЛИК · ПОЛНЫЙ РАЗБОР БЕЗ СПОЙЛЕРОВ</text>
 </svg>`;
 
     return await ctx.renderSvgToPngBuffer(svg, 1800);
@@ -2917,6 +3048,12 @@ ${JSON.stringify(s.contextObj)}`
         (a: any, b: any) => b.points - a.points || b.exactHits - a.exactHits || b.accuracyPct - a.accuracyPct
       );
       const cds = nextTimesCountdown();
+      const enrichedLatest = latest
+        ? {
+            ...latest,
+            artworkUrl: latest.artworkUrl || resolvePosterArtworkInfo(latest.theme?.id, latest.slotType).publicUrl,
+          }
+        : null;
       res.json({
         ok: 1,
         serverNow: Date.now(),
@@ -2930,7 +3067,7 @@ ${JSON.stringify(s.contextObj)}`
         doubleRoundInfo: detectDoubleRoundDay(msk.dateStr),
         hasAiKey: ctx.hasLlmKeys(),
         liveState: getLiveStateSummary(),
-        episode: latest,
+        episode: enrichedLatest,
         availablePlayedRounds: getAvailablePlayedRoundsPayload(),
         archiveMeta,
         expertLeaderboard: leaderboard,
@@ -2969,7 +3106,7 @@ ${JSON.stringify(s.contextObj)}`
       const buf = await renderShowPosterPng(ep).catch(() => undefined);
       if (!buf || !buf.length) return res.status(404).send("Poster unavailable");
       res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("Cache-Control", "public, max-age=60");
       res.send(buf);
     });
 
@@ -2978,7 +3115,14 @@ ${JSON.stringify(s.contextObj)}`
       const store = ensureStore();
       const ep = store.episodes.find((x) => x.id === req.params.id);
       if (!ep) return ctx.fail(res, "Выпуск телепрограммы не найден", 404);
-      res.json({ ok: 1, serverNow: Date.now(), episode: ep });
+      res.json({
+        ok: 1,
+        serverNow: Date.now(),
+        episode: {
+          ...ep,
+          artworkUrl: ep.artworkUrl || resolvePosterArtworkInfo(ep.theme?.id, ep.slotType).publicUrl,
+        },
+      });
     });
 
     app.post("/api/admin/tv/generate", ctx.admin, async (req: Request, res: Response) => {
