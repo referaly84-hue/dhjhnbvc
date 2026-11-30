@@ -5280,30 +5280,20 @@ function paintMatch() {
         </div>
       </div>` : '';
 
-    const hasHtCoaches = !!(iv?.halftime?.coachHome || iv?.halftime?.coachAway);
-    const hasHtPlayers = !!(iv?.halftime?.home || iv?.halftime?.away);
-    const htSectionHtml = (hasHtCoaches || hasHtPlayers) ? `
+    const htSectionHtml = (iv?.halftime?.home || iv?.halftime?.away) ? `
       <div class="panel" style="margin-bottom:14px">
         <div class="row sp" style="margin-bottom:10px;flex-wrap:wrap;gap:6px">
-          <h3 style="margin:0">⏸️ В перерыве — тренеры и игроки</h3>
+          <h3 style="margin:0">⏸️ В перерыве — по игроку от каждой команды</h3>
           ${Array.isArray(iv.halftime.htScore) ? `<span class="tag" style="font-variant-numeric:tabular-nums">Перерыв · ${iv.halftime.htScore[0]}:${iv.halftime.htScore[1]}</span>` : ''}
         </div>
-        ${hasHtCoaches ? `
-          <div class="small muted" style="font-weight:700;margin-bottom:8px">Главные тренеры</div>
-          <div class="grid g2" style="gap:12px;${hasHtPlayers ? 'margin-bottom:14px' : ''}">
-            ${renderSideQuoteCard(iv.halftime.coachHome, 'home', 'Тренер хозяев · Перерыв')}
-            ${renderSideQuoteCard(iv.halftime.coachAway, 'away', 'Тренер гостей · Перерыв')}
-          </div>` : ''}
-        ${hasHtPlayers ? `
-          ${hasHtCoaches ? `<div class="small muted" style="font-weight:700;margin-bottom:8px">Игроки в подтрибунном помещении</div>` : ''}
-          <div class="grid g2" style="gap:12px">
-            ${renderSideQuoteCard(iv.halftime.home, 'home', 'Игрок хозяев · Перерыв')}
-            ${renderSideQuoteCard(iv.halftime.away, 'away', 'Игрок гостей · Перерыв')}
-          </div>` : ''}
+        <div class="grid g2" style="gap:12px">
+          ${renderSideQuoteCard(iv.halftime.home, 'home', 'Игрок хозяев · Перерыв')}
+          ${renderSideQuoteCard(iv.halftime.away, 'away', 'Игрок гостей · Перерыв')}
+        </div>
       </div>` : (f.status === 'live' ? `
       <div class="panel" style="margin-bottom:14px">
-        <h3 style="margin:0 0 6px">⏸️ В перерыве — флеш-интервью тренеров и игроков</h3>
-        <div class="muted small">Вопросы главным тренерам и игрокам по ходу первого тайма появятся в эфире в перерыве матча.</div>
+        <h3 style="margin:0 0 6px">⏸️ В перерыве — флеш-интервью игроков</h3>
+        <div class="muted small">Комментарии по одному игроку из каждой команды появятся в эфире в перерыве матча.</div>
       </div>` : '');
 
     const postCoachSectionHtml = (iv?.postMatch?.home || iv?.postMatch?.away) ? `

@@ -2052,39 +2052,11 @@ function pickHalftimeInterviewPlayer(side: "home" | "away", f: any, ctx: any, ev
   const teamName = sideDisplayName(f, side);
   const starters: string[] = Array.isArray(ctx?.lineup?.[side]?.starters) ? ctx.lineup[side].starters : [];
   const evs = Array.isArray(events) ? events : [];
-  const hasHtMarker = evs.some((ev: any) => ev?.type === "halftime");
-  const firstHalfScoreByPid: Record<string, number> = {};
-  for (const ev of evs) {
-    if (ev?.type === "halftime") break;
-    if (!hasHtMarker && Number(ev?.min || 0) > 45) break;
-    if (ev?.team !== side) continue;
-    const pids = Array.isArray(ev?.pids) ? ev.pids : [];
-    for (let idx = 0; idx < pids.length; idx++) {
-      const pid = pids[idx];
-      if (!pid) continue;
-      let w = 1;
-      if (ev.type === "goal" && idx === 0) w = 10;
-      else if (ev.type === "goal" && idx === 1) w = 6;
-      else if (ev.type === "save") w = 5;
-      else if (ev.type === "shot" || ev.type === "post" || ev.type === "tackle") w = 2;
-      firstHalfScoreByPid[pid] = (firstHalfScoreByPid[pid] || 0) + w;
-    }
-  }
+  const firstHalfEvsCount = evs.filter((ev: any) => Number(ev?.min || 0) <= 45).length;
   const candidateIds = starters.length ? starters : squadOf(tid).map((p: any) => p.id);
-  const fieldCandidates = candidateIds.filter((pid) => {
-    const pos = ctx?.pos?.[pid] || player(pid)?.pos || "";
-    return pos !== "ВР";
-  });
-  const pool = fieldCandidates.length ? fieldCandidates : candidateIds;
-  let chosenPid = pool[0] || "";
-  let bestScore = -1;
-  for (const pid of pool) {
-    const sc = firstHalfScoreByPid[pid] || 0;
-    if (sc > bestScore) {
-      bestScore = sc;
-      chosenPid = pid;
-    }
-  }
+  const pool = candidateIds.filter(Boolean);
+  const seed = hashStrSeed(`${f?.id || "fx"}_${side}_${tid || side}_${firstHalfEvsCount}_ht_random_player`);
+  const chosenPid = pool.length ? pool[seed % pool.length] : "";
   const pObj = chosenPid ? player(chosenPid) : null;
   return {
     playerId: chosenPid || `${side}_ht_p`,
@@ -2163,45 +2135,6 @@ function buildFallbackMatchInterviews(params: {
     }
   ];
 
-  const makeHtCoachQa = (isHomeSide: boolean): InterviewQAItem[] => {
-    const myGoals = isHomeSide ? htH : htA;
-    const oppGoals = isHomeSide ? htA : htH;
-    const opp = isHomeSide ? awayName : homeName;
-    const d = myGoals - oppGoals;
-    const list: InterviewQAItem[] = [
-      {
-        question: d > 0
-          ? `Вы ведёте ${htH}:${htA} после 45 минут с «${opp}» — команда играет ровно по вашему сценарию или видите тревожные звоночки?`
-          : d === 0
-            ? `К перерыву ${htH}:${htA}: чего не хватило до перерыва, чтобы склонить первый тайм в свою пользу?`
-            : `Счёт ${htH}:${htA} после первого тайма явно не по вашему плану — в чём главная причина просадки?`,
-        answer: d > 0
-          ? `Счёт рабочий, но в нескольких отрезках мы сами давали «${opp}» слишком много воздуха в центре. Во втором тайме нельзя выключаться.`
-          : d === 0
-            ? `Моментов хватало, но в завершающей стадии торопились. В раздевалке попросил ребят хладнокровнее действовать в финальной трети.`
-            : `Проиграли слишком много единоборств и позволяли «${opp}» разгоняться через середину. Сейчас в раздевалке придётся жёстко встряхнуть команду.`
-      },
-      {
-        question: `Какие перестановки или замены напрашиваются уже в перерыве?`,
-        answer: d < 0
-          ? `Две-три позиции нужно освежать сразу или в первые десять минут после перерыва — команде не хватает скорости в атаке.`
-          : `Посмотрим на состояние пары игроков по первым минутам второго тайма, запас прочности на скамейке у нас есть.`
-      }
-    ];
-    if (htHasRed || htHasVar) {
-      list.push({
-        question: `В первом тайме было много нервов${htHasRed ? " и удаление" : ""}${htHasVar ? ", споры с VAR" : ""} — удалось успокоить игроков в раздевалке?`,
-        answer: `Пришлось буквально снижать градус: лишние споры с арбитром сейчас только украдут силы, которые понадобятся во втором тайме.`
-      });
-    } else if (htH + htA >= 3) {
-      list.push({
-        question: `Первый тайм превратился в открытую перестрелку (${htH}:${htA}) — будете ли «сушить» игру после паузы?`,
-        answer: `Закрываться в глухую оборону точно бессмысленно, но порядок при потерях мяча наводить придётся срочно.`
-      });
-    }
-    return list;
-  };
-
   const makeHtPlayerQa = (isHomeSide: boolean): InterviewQAItem[] => {
     const myGoals = isHomeSide ? htH : htA;
     const oppGoals = isHomeSide ? htA : htH;
@@ -2210,25 +2143,40 @@ function buildFallbackMatchInterviews(params: {
     const list: InterviewQAItem[] = [
       {
         question: d > 0
-          ? `Перерыв при счёте ${htH}:${htA} — как чувствуется темп «${opp}» на поле прямо сейчас?`
+          ? `Перерыв при счёте ${htH}:${htA} в вашу пользу — как ощущается темп «${opp}» прямо на газоне?`
           : d === 0
-            ? `Пока ${htH}:${htA}, но стыки идут на каждом участке — за счёт чего можно дожать во втором тайме?`
-            : `Уступаете ${htH}:${htA} к перерыву. В раздевалке сейчас больше злости или спокойного разбора?`,
+            ? `К перерыву ${htH}:${htA}, но борьба идёт на каждом метре — где сейчас сложнее всего находить пространство?`
+            : `Уступаете ${htH}:${htA} после 45 минут. Что в раздевалке вызвало самую жёсткую реакцию?`,
         answer: d > 0
-          ? `Темп приличный, ноги уже чувствуют нагрузку, но важно не отдать инициативу после перерыва и искать второй-третий шанс.`
+          ? `Темп высокий, ноги уже чувствуют нагрузку, но важно не сбавлять обороты после паузы и не прижиматься к своим воротам.`
           : d === 0
-            ? `Очень вязкая игра, свободных зон мало. Нужно чаще играть в одно-два касания и смелее лезть в штрафную «${opp}».`
-            : `Злости хватает на всех — сами отдали пару простых мячей. Сейчас соберёмся и выйдем совсем с другой агрессией.`
+            ? `Очень плотная игра, свободных зон почти нет. Нужно быстрее двигать мяч и смелее обострять у штрафной «${opp}».`
+            : `Сами подарили сопернику слишком много свободы на переходах. Надо срочно добавлять в агрессии и подборах.`
       },
       {
         question: htHasRed || htHasVar
-          ? `Спорные решения арбитра в первом тайме сильно бьют по эмоциям на газоне?`
-          : `Что главный тренер первым делом сказал команде, как только вы зашли в раздевалку?`,
+          ? `В первом тайме было много нервов${htHasRed ? ", удаление" : ""}${htHasVar ? " и пауз на VAR" : ""} — такие остановки выбивают из ритма?`
+          : `Какой главный импульс сейчас нужен команде в первые десять минут после возобновления игры?`,
         answer: htHasRed || htHasVar
-          ? `На поле в такие минуты всё закипает, но нужно переключаться на футбол — иначе красная или глупый фол всё сломают.`
-          : `Сказал не опускать голову и добавить в движении без мяча — во втором тайме у нас точно будут моменты.`
+          ? `На поле в такие минуты всё закипает, но нужно отключать лишние споры с арбитром — иначе эмоции всё сломают.`
+          : `Сразу забрать подборы, включиться с первых секунд после свистка и не дать «${opp}» почувствовать уверенность.`
       }
     ];
+    if (htH + htA >= 3) {
+      list.push({
+        question: `Первый тайм превратился в открытую перестрелку (${htH}:${htA}) — сил на такой же футбол во второй половине хватит?`,
+        answer: `Матч энергозатратный, конечно, но болельщикам такое точно нравится. Выдохнем пару минут в раздевалке и пойдём дальше.`
+      });
+    } else if (f?.derby || (seed % 2 === 1)) {
+      list.push({
+        question: f?.derby
+          ? `Накал дерби чувствовался буквально в каждом стыке — трибуны больше заводят или давят?`
+          : `Что уже успел сказать главный тренер команде в первые минуты перерыва?`,
+        answer: f?.derby
+          ? `В таких играх мурашки от трибун только заряжают — никто не хочет убирать ноги даже в мелочах.`
+          : `Попросил не опускать голову и добавить в движении без мяча — свои шансы во втором тайме у нас обязательно будут.`
+      });
+    }
     return list;
   };
 
@@ -2280,8 +2228,6 @@ function buildFallbackMatchInterviews(params: {
     return list;
   };
 
-  const htCoachHomeQa = makeHtCoachQa(true);
-  const htCoachAwayQa = makeHtCoachQa(false);
   const htHomeQa = makeHtPlayerQa(true);
   const htAwayQa = makeHtPlayerQa(false);
   const postHomeQa = makePostCoachQa(true);
@@ -2312,8 +2258,6 @@ function buildFallbackMatchInterviews(params: {
     },
     halftime: {
       htScore: [htH, htA],
-      coachHome: { coachName: cHomeName, teamId: f?.home, teamName: homeName, teamLogo: teamLogo(f?.home), quote: htCoachHomeQa[0].answer, qa: htCoachHomeQa },
-      coachAway: { coachName: cAwayName, teamId: f?.away, teamName: awayName, teamLogo: teamLogo(f?.away), quote: htCoachAwayQa[0].answer, qa: htCoachAwayQa },
       home: { ...htHomeP, quote: htHomeQa[0].answer, qa: htHomeQa },
       away: { ...htAwayP, quote: htAwayQa[0].answer, qa: htAwayQa }
     },
@@ -2389,18 +2333,20 @@ async function generateMatchInterviewsWithAI(params: {
 
 ЖЕЛЕЗНЫЕ ПРАВИЛА:
 1. НИКАКИХ однотипных заготовленных вопросов («Как оцените игру?», «Что скажете о тактике?»). Каждый вопрос должен цепляться за реальный эпизод, счёт или ситуацию этого матча!
-2. ЛУЧШИЙ ИГРОК МАТЧА (motm): придумай 2–3 РАЗНЫХ вопроса и ответа. СТРОГО ЗАПРЕЩЕНО спрашивать лучшего игрока о тактике, схемах или установках тренера, и игрок НЕ должен рассуждать о тактике! Спрашивай только про его личные моменты (голы, сейвы, стыки), эмоции, атмосферу стадиона, драму концовки, спорные эпизоды или усталость.
-3. ГЛАВНЫЕ ТРЕНЕРЫ В ПЕРЕРЫВЕ (halftimeCoachHome, halftimeCoachAway) И ПОСЛЕ МАТЧА (postMatchHome, postMatchAway): для каждого тренера придумай от 2 до 4 РАЗНЫХ вопросов и ответов (в насыщенном событиями матче — 3–4 вопроса, в более спокойном — 2–3). В ПЕРЕРЫВЕ тренеры и игроки (halftimePlayerHome, halftimePlayerAway — по 2–3 вопроса) НЕ знают, что случится во 2-м тайме — их вопросы касаются ТОЛЬКО событий 1-го тайма и счёта ${htH}:${htA}!
-4. ДО МАТЧА (preMatchHome, preMatchAway): по 2 вопроса тренерам с опорой на соперника и контекст встречи.
+2. ГЛАВНЫЕ ТРЕНЕРЫ ТОЛЬКО ДО И ПОСЛЕ МАТЧА:
+   - ДО МАТЧА (preMatchHome, preMatchAway): по 2 вопроса главным тренерам с опорой на соперника и контекст встречи.
+   - ПОСЛЕ МАТЧА (postMatchHome, postMatchAway): по 2–4 РАЗНЫХ вопроса и ответа каждому главному тренеру по итогам игры (замены, камбэк, судейство/VAR, концовка, физика, ошибки).
+3. В ПЕРЕРЫВЕ (halftimePlayerHome, halftimePlayerAway): интервью дают ТОЛЬКО 2 случайных игрока — по одному от каждой команды (тренеров в перерыве НЕ интервьюируем!). Придумай для каждого игрока 2–4 РАЗНЫХ вопроса и ответа строго по событиям 1-го тайма и счёту ${htH}:${htA} (игроки в перерыве НЕ знают, что произойдёт во 2-м тайме!).
+4. ЛУЧШИЙ ИГРОК МАТЧА ПОСЛЕ МАТЧА (motmQa): придумай 2–3 РАЗНЫХ вопроса и ответа. СТРОГО ЗАПРЕЩЕНО спрашивать лучшего игрока о тактике, схемах или установках тренера, и игрок НЕ должен рассуждать о тактике! Спрашивай только про его личные моменты (голы, сейвы, стыки), эмоции, атмосферу стадиона, драму концовки, спорные эпизоды или усталость.
 5. Живой русский язык без штампов пресс-службы. Отвечай строго одним JSON-объектом.`;
 
     const user = `Матч: ${homeName} ${hg}:${ag} ${awayName} (после 1-го тайма ${htH}:${htA})${f?.derby ? " — ДЕРБИ" : ""}${f?.pen ? `, серия пенальти ${f.pen.hg}:${f.pen.ag}` : ""}.
 Турнир: ${compName(f) || f.comp} (${roundLabel(f) || ""}). Погода: ${f?.weatherShort || f?.weather || "обычная"}.
-Тренеры: «${homeName}» — ${fallback.preMatch.home.coachName}; «${awayName}» — ${fallback.preMatch.away.coachName}.
+Тренеры (только до и после матча): «${homeName}» — ${fallback.preMatch.home.coachName}; «${awayName}» — ${fallback.preMatch.away.coachName}.
 Статистика: владение ${possH}:${100 - possH}%, удары ${hT.sh ?? 0}:${aT.sh ?? 0} (в створ ${hT.sot ?? 0}:${aT.sot ?? 0}), xG ${hT.xg ?? 0}:${aT.xg ?? 0}, карточки: ${cardsCount}, замен: ${subsCount}.
 Игрок «${homeName}» в перерыве: ${fallback.halftime.home.playerName} (${fallback.halftime.home.pos}).
 Игрок «${awayName}» в перерыве: ${fallback.halftime.away.playerName} (${fallback.halftime.away.pos}).
-Лучший игрок матча (MOTM): ${fallback.motm?.playerName || fallback.halftime.home.playerName} (${fallback.motm?.teamName || homeName}, поз. ${fallback.motm?.pos || "ЦП"}, оценка ${fallback.motm?.rating || "7.6"}, голы ${prelimMotm?.goals || 0}, ассисты ${prelimMotm?.assists || 0}, сейвы ${prelimMotm?.saves || 0}, отборы ${prelimMotm?.tackles || 0}${motmCard?.character ? `, характер: ${motmCard.character}` : ""}).
+Лучший игрок матча (MOTM, после матча): ${fallback.motm?.playerName || fallback.halftime.home.playerName} (${fallback.motm?.teamName || homeName}, поз. ${fallback.motm?.pos || "ЦП"}, оценка ${fallback.motm?.rating || "7.6"}, голы ${prelimMotm?.goals || 0}, ассисты ${prelimMotm?.assists || 0}, сейвы ${prelimMotm?.saves || 0}, отборы ${prelimMotm?.tackles || 0}${motmCard?.character ? `, характер: ${motmCard.character}` : ""}).
 
 События 1-го тайма (ТОЛЬКО для перерыва):
 ${firstHalfEvLines.length ? firstHalfEvLines.join("\n") : "Упорная позиционная борьба без голов и удалений в первом тайме."}
@@ -2412,8 +2358,6 @@ ${secondHalfEvLines.length ? secondHalfEvLines.join("\n") : "Второй тай
 {
   "preMatchHome": [ { "question": "...", "answer": "..." } ],
   "preMatchAway": [ { "question": "...", "answer": "..." } ],
-  "halftimeCoachHome": [ { "question": "...", "answer": "..." } ],
-  "halftimeCoachAway": [ { "question": "...", "answer": "..." } ],
   "halftimePlayerHome": [ { "question": "...", "answer": "..." } ],
   "halftimePlayerAway": [ { "question": "...", "answer": "..." } ],
   "postMatchHome": [ { "question": "...", "answer": "..." } ],
@@ -2443,10 +2387,8 @@ ${secondHalfEvLines.length ? secondHalfEvLines.join("\n") : "Второй тай
 
       applyQa(fallback.preMatch.home, aiRes.preMatchHome, typeof aiRes.preMatchHome === "string" ? aiRes.preMatchHome : "", 1, 3);
       applyQa(fallback.preMatch.away, aiRes.preMatchAway, typeof aiRes.preMatchAway === "string" ? aiRes.preMatchAway : "", 1, 3);
-      applyQa(fallback.halftime.coachHome, aiRes.halftimeCoachHome, "", 2, 4);
-      applyQa(fallback.halftime.coachAway, aiRes.halftimeCoachAway, "", 2, 4);
-      applyQa(fallback.halftime.home, aiRes.halftimePlayerHome, aiRes.halftimeHome, 2, 3);
-      applyQa(fallback.halftime.away, aiRes.halftimePlayerAway, aiRes.halftimeAway, 2, 3);
+      applyQa(fallback.halftime.home, aiRes.halftimePlayerHome, aiRes.halftimeHome, 2, 4);
+      applyQa(fallback.halftime.away, aiRes.halftimePlayerAway, aiRes.halftimeAway, 2, 4);
       applyQa(fallback.postMatch.home, aiRes.postMatchHome, typeof aiRes.postMatchHome === "string" ? aiRes.postMatchHome : "", 2, 4);
       applyQa(fallback.postMatch.away, aiRes.postMatchAway, typeof aiRes.postMatchAway === "string" ? aiRes.postMatchAway : "", 2, 4);
 
@@ -19292,18 +19234,9 @@ function buildMatchInterviewTgMessages(f: any, m: any, stage: "preMatch" | "half
       ? `${Number(ht.htScore[0]) || 0}:${Number(ht.htScore[1]) || 0}`
       : `${Number(f.hg ?? 0)}:${Number(f.ag ?? 0)}`;
     const blocks: string[] = [];
-    for (const cSide of ["coachHome", "coachAway"] as const) {
-      const item = ht[cSide];
-      const body = fmtTgQa(item, 4);
-      if (!body) continue;
-      const isH = cSide === "coachHome";
-      const cName = String(item?.coachName || (isH ? getCoachForTeam(f.home)?.name : getCoachForTeam(f.away)?.name) || "Главный тренер").trim();
-      const tName = String(item?.teamName || (isH ? HName : AName)).trim();
-      blocks.push(`👔 <b>${esc(cName)}</b> («${esc(tName)}»):\n${body}`);
-    }
     for (const side of ["home", "away"] as const) {
       const item = ht[side];
-      const body = fmtTgQa(item, 3);
+      const body = fmtTgQa(item, 4);
       if (!body) continue;
       const pName = String(item?.playerName || "Игрок").trim();
       const pos = String(item?.pos || "").trim();
@@ -22797,10 +22730,8 @@ app.get("/api/match/:id", async (req, res) => {
     } : null,
     halftime: hasReachedHalftime && rawInterviews.halftime ? {
       htScore: rawInterviews.halftime.htScore || fallbackIv?.halftime?.htScore,
-      coachHome: enrichIvBlock(rawInterviews.halftime.coachHome, fallbackIv?.halftime?.coachHome, 4),
-      coachAway: enrichIvBlock(rawInterviews.halftime.coachAway, fallbackIv?.halftime?.coachAway, 4),
-      home: enrichIvBlock(rawInterviews.halftime.home, fallbackIv?.halftime?.home, 3),
-      away: enrichIvBlock(rawInterviews.halftime.away, fallbackIv?.halftime?.away, 3)
+      home: enrichIvBlock(rawInterviews.halftime.home, fallbackIv?.halftime?.home, 4),
+      away: enrichIvBlock(rawInterviews.halftime.away, fallbackIv?.halftime?.away, 4)
     } : null,
     postMatch: f.status === "done" && rawInterviews.postMatch ? {
       home: enrichIvBlock(rawInterviews.postMatch.home, fallbackIv?.postMatch?.home, 4),
