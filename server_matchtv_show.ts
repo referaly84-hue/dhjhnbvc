@@ -1,0 +1,2657 @@
+import type { Express, Request, Response } from "express";
+
+export interface MatchTvExpertProfile {
+  id: string;
+  name: string;
+  shortName: string;
+  isHost?: boolean;
+  roleTitle: string;
+  badge: string;
+  specialty: string;
+  bio: string;
+  accent: string;
+  initials: string;
+  forecastStyle: string;
+}
+
+export interface MatchTvShowLine {
+  id: string;
+  index: number;
+  actIndex: number;
+  actTitle: string;
+  speakerId: string;
+  speakerName: string;
+  speakerRole: string;
+  speakerBadge: string;
+  accent: string;
+  text: string;
+  topicTag: string;
+  focusComp?: string;
+  focusTeamId?: string;
+  focusTeamName?: string;
+  focusPlayerId?: string;
+  focusPlayerName?: string;
+  focusFixtureId?: string;
+  predictionId?: string;
+  durationSec: number;
+  startSec: number;
+  endSec: number;
+}
+
+export interface MatchTvShowAct {
+  actIndex: number;
+  title: string;
+  subtitle: string;
+  startSec: number;
+  endSec: number;
+  replicaCount: number;
+}
+
+export interface MatchTvExpertPrediction {
+  id: string;
+  episodeId: string;
+  dateStr: string;
+  expertId: string;
+  expertName: string;
+  expertAccent: string;
+  fixtureId: string;
+  comp: string;
+  compLabel: string;
+  homeId: string;
+  awayId: string;
+  homeName: string;
+  awayName: string;
+  matchDate: string;
+  matchTime: string;
+  predHomeGoals: number;
+  predAwayGoals: number;
+  predictedScore: string;
+  predictedOutcome: "1" | "X" | "2";
+  scenarioTitle: string;
+  scenarioText: string;
+  status: "pending" | "exact" | "outcome" | "missed" | "void";
+  resultScore?: string;
+  pointsEarned: number;
+  settledAt?: number;
+}
+
+export interface MatchTvThemeSpec {
+  id: string;
+  dedicationTitle: string;
+  dedicationSubtitle: string;
+  tagline: string;
+  bgStart: string;
+  bgMid: string;
+  bgEnd: string;
+  accentPrimary: string;
+  accentSecondary: string;
+  badgeBg: string;
+}
+
+export interface MatchTvPlayedRoundMeta {
+  roundKey: string;
+  comp: string;
+  compLabel: string;
+  roundLabel: string;
+  displayTitle: string;
+  playedCount: number;
+  totalInRound: number;
+  isComplete: boolean;
+  latestDate: string;
+  matchPairs: Array<{
+    fixtureId: string;
+    homeName: string;
+    awayName: string;
+    compLabel: string;
+    round: string;
+    derby?: boolean;
+  }>;
+}
+
+export interface MatchTvEpisode {
+  id: string;
+  episodeNumber: number;
+  dateStr: string;
+  dateLabelRu: string;
+  season: string;
+  title: string;
+  subtitle: string;
+  theme: MatchTvThemeSpec;
+  posterHeadline: string;
+  posterPreviewText: string;
+  posterAgenda: string[];
+  posterPublishedAt: number;
+  scheduledStartLabel: string;
+  createdAt: number;
+  airStartedAt: number;
+  durationSec: number;
+  replicaCount: number;
+  avgSecPerReplica: number;
+  generatedBy: "ai" | "hybrid" | "engine";
+  focusedRound?: MatchTvPlayedRoundMeta;
+  upcomingRoundTitle?: string;
+  hostId: string;
+  panelIds: string[];
+  cast: MatchTvExpertProfile[];
+  acts: MatchTvShowAct[];
+  lines: MatchTvShowLine[];
+  predictions: MatchTvExpertPrediction[];
+  settledPrevSummary: Array<{
+    expertName: string;
+    matchTitle: string;
+    predictedScore: string;
+    resultScore: string;
+    status: "exact" | "outcome" | "missed" | "void";
+    pointsEarned: number;
+  }>;
+  highlights: string[];
+  todayMatchesPreview: Array<{
+    id: string;
+    compLabel: string;
+    pair: string;
+    time: string;
+    round: string;
+  }>;
+  playedMomentsPreview: Array<{
+    fixtureId: string;
+    compLabel?: string;
+    round?: string;
+    pair: string;
+    score: string;
+    keyMoments: string[];
+    turningPoint?: string;
+    motm?: string;
+  }>;
+  snapshotMeta: {
+    doneMatchesCount: number;
+    todayMatchesCount: number;
+    upcomingMatchesCount: number;
+    transfersCount: number;
+    rplLeader?: string;
+    fnlLeader?: string;
+    topScorer?: string;
+    focusedRoundTitle?: string;
+  };
+}
+
+export interface MatchTvShowContext {
+  getDb: () => any;
+  save: () => void;
+  S: () => string;
+  admin: any;
+  fail: (res: Response, msg: string, code?: number) => void;
+  uid: () => string;
+  esc: (s: any) => string;
+  tn: (id: string) => string;
+  team: (id: string) => any;
+  pubTeam: (t: any) => any;
+  compName: (f: any) => string;
+  roundLabel: (f: any) => string;
+  seasonFx: () => any[];
+  table: (comp: string) => any[];
+  getMatch: (id: string) => any;
+  player: (id: string) => any;
+  rosterOf: (tid: string) => any[];
+  getCoachForTeam: (tid: string) => any;
+  ensureNationalTeam: (teamType?: "main" | "u21") => any;
+  enrichNationalBreak: (brk: any, teamType?: "main" | "u21") => any;
+  nowMskParts: () => { dateStr: string; hour: number; minute: number };
+  ruDateStr: (dateStr: string) => string;
+  hasLlmKeys: () => boolean;
+  llmJSON: (sys: string, user: string, opts?: any) => Promise<any>;
+  runWithAiCtx: <T>(cap: number, fn: () => Promise<T>) => Promise<T>;
+  renderSvgToPngBuffer?: (svg: string, width?: number) => Promise<Buffer>;
+  deliverShowToTelegram?: (payload: {
+    episode: MatchTvEpisode;
+    posterBuffer?: Buffer;
+    actIndex?: number;
+    textHtml: string;
+    captionHtml?: string;
+    kind: string;
+  }) => Promise<boolean>;
+  isTelegramNightlyShowEnabled?: () => boolean;
+}
+
+export const MATCHTV_EXPERTS: MatchTvExpertProfile[] = [
+  {
+    id: "cherdantsev",
+    name: "Георгий Черданцев",
+    shortName: "Черданцев",
+    isHost: true,
+    roleTitle: "Ведущий студии «Ночной разбор»",
+    badge: "Ведущий",
+    accent: "#b91c1c",
+    initials: "ГЧ",
+    specialty: "Большие афиши, нерв интриги и споры в прямом эфире",
+    bio: "Ведёт главные ночные дискуссии на Матч ТВ, сталкивает мнения экспертов и разбирает главную драматургию туров.",
+    forecastStyle: "Ждёт ярких сценариев, волевых побед и эмоциональных концовок.",
+  },
+  {
+    id: "shnyakin",
+    name: "Дмитрий Шнякин",
+    shortName: "Шнякин",
+    isHost: true,
+    roleTitle: "Ведущий и модератор сюжетов",
+    badge: "Ведущий",
+    accent: "#7c3aed",
+    initials: "ДШ",
+    specialty: "Истории игроков, скрытые серии и динамика дискуссии",
+    bio: "Связывает сухие таблицы с человеческими сюжетами, карьерными поворотами и живыми деталями раздевалки.",
+    forecastStyle: "Часто предсказывает голы конкретных лидеров и открытый футбол.",
+  },
+  {
+    id: "mossakovsky",
+    name: "Михаил Моссаковский",
+    shortName: "Моссаковский",
+    isHost: true,
+    roleTitle: "Ведущий ночной аналитической студии",
+    badge: "Ведущий",
+    accent: "#0369a1",
+    initials: "ММ",
+    specialty: "Точная хронология, разбор моментов и новости клубов",
+    bio: "Держит плотный темп эфира, проверяет прошлые прогнозы экспертов и вытаскивает главное из ключевых эпизодов.",
+    forecastStyle: "Видит осторожные сценарии и плотную борьбу до финального свистка.",
+  },
+  {
+    id: "genich",
+    name: "Константин Генич",
+    shortName: "Генич",
+    roleTitle: "Эксперт, бывший футболист",
+    badge: "Экс-игрок",
+    accent: "#2563eb",
+    initials: "КГ",
+    specialty: "Игровые детали, биомеханика моментов, фланги и раздевалка",
+    bio: "Читает каждый момент глазами футболиста: почему защитник не успел развернуть корпус, кто устал и где ошибся вратарь.",
+    forecastStyle: "Прогнозирует результативные ничьи и победы за счёт тонуса в атаке (2:1, 1:1).",
+  },
+  {
+    id: "arshavin",
+    name: "Андрей Аршавин",
+    shortName: "Аршавин",
+    roleTitle: "Легенда сборной, звёздный эксперт",
+    badge: "Легенда",
+    accent: "#0284c7",
+    initials: "АА",
+    specialty: "Индивидуальное мастерство, атака, сборная России",
+    bio: "Прямолинеен и ироничен, безжалостно разбирает технику в голевых моментах и смело называет будущих победителей.",
+    forecastStyle: "Уверен в классе лидеров дома и часто ставит на уверенные победы 2:0 или 3:1.",
+  },
+  {
+    id: "radimov",
+    name: "Владислав Радимов",
+    shortName: "Радимов",
+    roleTitle: "Экс-капитан и тренер",
+    badge: "Характер и режим",
+    accent: "#dc2626",
+    initials: "ВР",
+    specialty: "Дисциплина, судейские эпизоды, самоотдача и работа тренеров",
+    bio: "Жёстко оценивает ошибки обороны в ключевых моментах, характер команд и смелость тренерских замен.",
+    forecastStyle: "Верит в низовые матчи на характере и вязкие сценарии вроде 1:0 или 0:0.",
+  },
+  {
+    id: "krestinin",
+    name: "Александр Крестинин",
+    shortName: "Крестинин",
+    roleTitle: "Тренер-тактик",
+    badge: "Тренерский штаб",
+    accent: "#0f766e",
+    initials: "АК",
+    specialty: "Схемы, прессинг, ФНЛ, Кубок России и перестроения",
+    bio: "Глубоко разбирает структуру игры в РПЛ и Первой лиге, стандарты и переломные тактические перестановки.",
+    forecastStyle: "Точно угадывает сценарии с одним-двумя голами и упорными концовками (1:0, 1:1).",
+  },
+  {
+    id: "minin",
+    name: "Станислав Минин",
+    shortName: "Минин",
+    roleTitle: "Тактический аналитик и статистик",
+    badge: "Тактика и xG",
+    accent: "#115e59",
+    initials: "СМ",
+    specialty: "Компактность блоков, качество моментов, опорная зона",
+    bio: "Спокойно раскладывает сыгранные эпизоды на геометрию зон, прессинг и логику развития атак.",
+    forecastStyle: "Строит прогноз от баланса обороны и атак, часто видит 2:1 или 1:1.",
+  },
+  {
+    id: "mor",
+    name: "Эдуард Мор",
+    shortName: "Мор",
+    roleTitle: "Эксперт по сценариям и трендам",
+    badge: "Сценарии и тренды",
+    accent: "#d97706",
+    initials: "ЭМ",
+    specialty: "Разбор серий, физика концовок, прогноз хода матчей",
+    bio: "Оценивает вероятность голевых всплесков по сериям последних пяти туров и читает скрытые сценарии игр.",
+    forecastStyle: "Любит смелые сценарии со сменой лидера и голевыми перестрелками (2:2, 3:2).",
+  },
+  {
+    id: "zhuravel",
+    name: "Тимур Журавель",
+    shortName: "Журавель",
+    roleTitle: "Репортёр и футбольный инсайдер",
+    badge: "Инсайды и рынок",
+    accent: "#0891b2",
+    initials: "ТЖ",
+    specialty: "Трансферы, слухи, атмосфера вокруг сборной и выездов",
+    bio: "Приносит детали с бровки, перелётов, зарубежных интересов и внутренней кухни клубов.",
+    forecastStyle: "Учитывает перелёты, погоду, эмоции и травмы перед стартовым свистком.",
+  },
+  {
+    id: "denisov",
+    name: "Кирилл Денисов",
+    shortName: "Денисов",
+    roleTitle: "Шеф-аналитик цифровой статистики",
+    badge: "Цифры и серии",
+    accent: "#1e40af",
+    initials: "КД",
+    specialty: "Бомбардиры, рейтинги игроков, карточки и сухие серии",
+    bio: "Держит в студии все статистические ниточки: сухие минуты вратарей, проценты реализации и серии клубов.",
+    forecastStyle: "Называет счёт строго по статистике забитых и пропущенных мячей.",
+  },
+  {
+    id: "melamed",
+    name: "Михаил Меламед",
+    shortName: "Меламед",
+    roleTitle: "Публицист и оппонент в студии",
+    badge: "Дебаты и ирония",
+    accent: "#9333ea",
+    initials: "ММел",
+    specialty: "Спорные моменты, судейство, острые прогнозы",
+    bio: "Поддевает коллег за несбывшиеся прогнозы, разбирает судейские решения и ждёт неожиданных сенсаций.",
+    forecastStyle: "Смело ставит на дерзкие сценарии в пользу андердогов (2:1, 1:2).",
+  },
+];
+
+const EXPERT_MAP = new Map(MATCHTV_EXPERTS.map((x) => [x.id, x]));
+
+const ACT_DEFS = [
+  { actIndex: 0, title: "Открытие афиши и итоги прошлых прогнозов", subtitle: "Тема выпуска, проверка угаданных счётов и главный акцент ночи" },
+  { actIndex: 1, title: "Полный разбор сыгранного тура", subtitle: "Все матчи выбранного тура, сюжеты игр, тактика и реакция тренеров" },
+  { actIndex: 2, title: "Разбор моментов тура: голы, сейвы и VAR", subtitle: "Покадровый разбор ключевых эпизодов, карточек и переломных минут тура" },
+  { actIndex: 3, title: "Турнирные таблицы, статистика и лидеры", subtitle: "Как тур изменил положение в РПЛ и ФНЛ, гонка бомбардиров и вратари" },
+  { actIndex: 4, title: "Инсайды, трансферный рынок и Сборная России", subtitle: "Переходы, зарубежный интерес, реалии ФНЛ и подготовка сборных" },
+  { actIndex: 5, title: "Разбор следующего тура и ближайших матчей", subtitle: "Тактика предстоящих пар, погода, выезды, усталость и ключевые дуэли" },
+  { actIndex: 6, title: "Сценарии и прогнозы счёта на тур + итоги", subtitle: "Какой будет игра, с каким счётом закончится и закрытие эфира" },
+];
+
+const TARGET_MIN_REPLICAS = 115;
+const TARGET_MAX_REPLICAS = 150;
+const TARGET_MIN_SEC = 660;
+const TARGET_MAX_SEC = 885;
+const ALLOWED_TV_COMPS = new Set(["rpl", "fnl", "cup", "supercup", "national", "national_u21", "2la_gold", "2la_silver", "media"]);
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function makeRng(seedStr: string) {
+  let s = hashStr(seedStr) || 1234567;
+  return () => {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function estimateReplicaSec(text: string): number {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+  const raw = Math.round(1.9 + words / 3.4);
+  return Math.max(4, Math.min(10, raw));
+}
+
+function compLabelRu(comp: string): string {
+  const map: Record<string, string> = {
+    rpl: "РПЛ",
+    fnl: "Первая лига (ФНЛ)",
+    cup: "Кубок России",
+    supercup: "Суперкубок России",
+    national: "Сборная России",
+    national_u21: "Сборная U21",
+    "2la_gold": "Вторая лига А · Золото",
+    "2la_silver": "Вторая лига А · Серебро",
+    media: "Медиалига",
+  };
+  return map[comp] || comp.toUpperCase();
+}
+
+function compPriority(comp: string): number {
+  if (comp === "rpl") return 1;
+  if (comp === "cup") return 2;
+  if (comp === "supercup") return 3;
+  if (comp === "fnl") return 4;
+  if (comp === "national" || comp === "national_u21") return 5;
+  return 6;
+}
+
+function clampText(raw: string, maxLen: number): string {
+  const s = String(raw || "").replace(/\s+/g, " ").trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+}
+
+/** Гарантирует отсутствие спойлерных счётов (вроде 6:2, 2:1, 0:0) на афише программы */
+function stripPosterSpoilers(raw: string): string {
+  return String(raw || "")
+    .replace(/\(\s*\d+\s*:\s*\d+(?:\s*,?\s*пен\.?\s*\d+\s*:\s*\d+)?\s*\)/gi, "")
+    .replace(/(?<!\d)(?<!00:)\b\d{1,2}\s*:\s*\d{1,2}\b(?!\s*МСК)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;!?])/g, "$1")
+    .trim();
+}
+
+export function createMatchTvController(ctx: MatchTvShowContext) {
+  let activeTelegramTimers: ReturnType<typeof setTimeout>[] = [];
+  let generationInflight: Promise<MatchTvEpisode> | null = null;
+
+  function ensureStore() {
+    const db = ctx.getDb();
+    if (!db.matchTvShows || typeof db.matchTvShows !== "object") {
+      db.matchTvShows = {
+        episodes: [],
+        expertStats: {},
+        lastPosterDate: "",
+        lastShowAirDate: "",
+      };
+    }
+    if (!Array.isArray(db.matchTvShows.episodes)) db.matchTvShows.episodes = [];
+    if (!db.matchTvShows.expertStats || typeof db.matchTvShows.expertStats !== "object") {
+      db.matchTvShows.expertStats = {};
+    }
+    return db.matchTvShows as {
+      episodes: MatchTvEpisode[];
+      expertStats: Record<
+        string,
+        {
+          expertId: string;
+          expertName: string;
+          accent: string;
+          totalPredictions: number;
+          exactHits: number;
+          outcomeHits: number;
+          missed: number;
+          points: number;
+          accuracyPct: number;
+        }
+      >;
+      lastPosterDate?: string;
+      lastShowAirDate?: string;
+    };
+  }
+
+  function rebuildExpertStats() {
+    const store = ensureStore();
+    const stats: Record<string, any> = {};
+    for (const ex of MATCHTV_EXPERTS) {
+      if (ex.isHost) continue;
+      stats[ex.id] = {
+        expertId: ex.id,
+        expertName: ex.name,
+        accent: ex.accent,
+        totalPredictions: 0,
+        exactHits: 0,
+        outcomeHits: 0,
+        missed: 0,
+        points: 0,
+        accuracyPct: 0,
+      };
+    }
+    for (const ep of store.episodes) {
+      for (const p of ep.predictions || []) {
+        if (!stats[p.expertId]) {
+          const prof = EXPERT_MAP.get(p.expertId);
+          stats[p.expertId] = {
+            expertId: p.expertId,
+            expertName: p.expertName,
+            accent: prof?.accent || p.expertAccent || "#1b5c3f",
+            totalPredictions: 0,
+            exactHits: 0,
+            outcomeHits: 0,
+            missed: 0,
+            points: 0,
+            accuracyPct: 0,
+          };
+        }
+        const st = stats[p.expertId];
+        if (p.status === "pending" || p.status === "void") continue;
+        st.totalPredictions++;
+        if (p.status === "exact") {
+          st.exactHits++;
+          st.points += 3;
+        } else if (p.status === "outcome") {
+          st.outcomeHits++;
+          st.points += 1;
+        } else {
+          st.missed++;
+        }
+        st.accuracyPct = st.totalPredictions > 0
+          ? Math.round(((st.exactHits + st.outcomeHits) / st.totalPredictions) * 100)
+          : 0;
+      }
+    }
+    store.expertStats = stats;
+  }
+
+  function evaluatePredictionOutcome(
+    pred: MatchTvExpertPrediction,
+    fx: any
+  ): { status: "exact" | "outcome" | "missed" | "void"; pointsEarned: number; resultScore: string } | null {
+    if (!fx || (fx.status !== "done" && fx.status !== "cancelled")) return null;
+    if (fx.status === "cancelled") {
+      return { status: "void", pointsEarned: 0, resultScore: "Отменён" };
+    }
+    const hg = Number(fx.hg);
+    const ag = Number(fx.ag);
+    if (!Number.isFinite(hg) || !Number.isFinite(ag)) return null;
+    const score = `${hg}:${ag}${fx.pen ? ` (пен. ${fx.pen.hg}:${fx.pen.ag})` : ""}`;
+    const realOutcome: "1" | "X" | "2" = hg > ag ? "1" : ag > hg ? "2" : "X";
+
+    if (hg === pred.predHomeGoals && ag === pred.predAwayGoals) {
+      return { status: "exact", pointsEarned: 3, resultScore: score };
+    }
+    if (realOutcome === pred.predictedOutcome) {
+      return { status: "outcome", pointsEarned: 1, resultScore: score };
+    }
+    return { status: "missed", pointsEarned: 0, resultScore: score };
+  }
+
+  function settlePendingPredictions(): MatchTvEpisode["settledPrevSummary"] {
+    const store = ensureStore();
+    const db = ctx.getDb();
+    const allFx = Array.isArray(db.fixtures) ? db.fixtures : [];
+    const fxMap = new Map<string, any>();
+    for (const f of allFx) fxMap.set(f.id, f);
+
+    for (const ntType of ["main", "u21"] as const) {
+      const nt = ctx.ensureNationalTeam(ntType);
+      for (const m of nt?.current?.matches || []) {
+        const fid = `nt_${ntType}_${m.id}`;
+        if (m.done || m.status === "done") {
+          fxMap.set(fid, {
+            id: fid,
+            status: "done",
+            hg: Number(m.home ? m.goalsFor : m.goalsAgainst),
+            ag: Number(m.home ? m.goalsAgainst : m.goalsFor),
+          });
+        }
+      }
+    }
+
+    const newlySettled: MatchTvEpisode["settledPrevSummary"] = [];
+    let changed = false;
+
+    for (const ep of store.episodes) {
+      for (const p of ep.predictions || []) {
+        if (p.status !== "pending") continue;
+        const fx = fxMap.get(p.fixtureId);
+        const res = evaluatePredictionOutcome(p, fx);
+        if (!res) continue;
+        p.status = res.status;
+        p.pointsEarned = res.pointsEarned;
+        p.resultScore = res.resultScore;
+        p.settledAt = Date.now();
+        changed = true;
+        newlySettled.push({
+          expertName: p.expertName,
+          matchTitle: `${p.homeName} — ${p.awayName}`,
+          predictedScore: p.predictedScore,
+          resultScore: res.resultScore,
+          status: res.status,
+          pointsEarned: res.pointsEarned,
+        });
+      }
+    }
+
+    if (changed) {
+      rebuildExpertStats();
+      ctx.save();
+    }
+    return newlySettled;
+  }
+
+  function extractMatchMoments(f: any, m: any): {
+    keyMoments: string[];
+    scorers: string[];
+    cards: string[];
+    savesCount: number;
+    turningPoint: string;
+    motm: string;
+    motmRating: number | null;
+    coachNote: string;
+  } {
+    const events: any[] = Array.isArray(m?.events) ? m.events : [];
+    const keyMoments: string[] = [];
+    const scorers: string[] = [];
+    const cards: string[] = [];
+    let savesCount = 0;
+    let turningPoint = "";
+
+    for (const ev of events) {
+      const min = ev.min ?? ev.minute ?? "";
+      const minTag = min !== "" ? `${min}'` : "";
+      const type = String(ev.type || "").toLowerCase();
+      const player = ev.playerName || ev.player || "";
+      const teamName = ev.teamName || (ev.teamId ? ctx.tn(ev.teamId) : "");
+
+      if (type === "goal" || type === "pen" || type === "penalty_goal" || type === "owngoal") {
+        const label = `${minTag} ⚽ ${player || "Гол"}${ev.assistName ? ` (пас: ${ev.assistName})` : ""}${type === "pen" || type === "penalty_goal" ? " [пен.]" : ""}${teamName ? ` — ${teamName}` : ""}`;
+        scorers.push(`${player || "Гол"} (${minTag})`);
+        keyMoments.push(label);
+        if (Number(min) >= 70 || !turningPoint) {
+          turningPoint = label;
+        }
+      } else if (type === "red" || type === "red_card" || type === "second_yellow") {
+        const cLabel = `${minTag} 🟥 Удаление: ${player || "игрок"}${teamName ? ` (${teamName})` : ""}`;
+        cards.push(cLabel);
+        keyMoments.push(cLabel);
+        turningPoint = cLabel;
+      } else if (type === "var" || type === "var_cancel" || type === "penalty_miss" || type === "missed_pen") {
+        const vLabel = `${minTag} 📺 ${ev.text || ev.desc || (type.includes("miss") ? `Нереализованный пенальти (${player})` : "Ключевой эпизод VAR")}`;
+        keyMoments.push(vLabel);
+        if (!turningPoint) turningPoint = vLabel;
+      } else if (type === "save" || type === "big_save") {
+        savesCount++;
+        if (keyMoments.length < 6) {
+          keyMoments.push(`${minTag} 🧤 Сейв вратаря ${player || ""}${ev.text ? ` — ${String(ev.text).slice(0, 70)}` : ""}`);
+        }
+      } else if (type === "chance" || type === "woodwork" || type === "crossbar" || type === "post") {
+        if (keyMoments.length < 6) {
+          keyMoments.push(`${minTag} 🎯 Опасный момент${player ? ` (${player})` : ""}: ${String(ev.text || "удар в каркас / острый выход").slice(0, 80)}`);
+        }
+      }
+    }
+
+    if (!keyMoments.length) {
+      const hg = Number(f.hg || 0);
+      const ag = Number(f.ag || 0);
+      if (hg + ag === 0) {
+        keyMoments.push("Плотная позиционная борьба в середине поля и надёжная игра вратарей на выходах");
+        turningPoint = "Финальная десятиминутка с серией стандартов без взятия ворот";
+      } else {
+        keyMoments.push(`Счёт ${hg}:${ag}: решающий отрезок во втором тайме и высокий темп на флангах`);
+        turningPoint = `Ключевой перелом на отрезке 60'–80' при счёте ${hg}:${ag}`;
+      }
+    }
+
+    const motm = m?.motm?.player?.name || m?.motm?.name || "";
+    const motmRating = m?.motm?.player?.rating || m?.motm?.rating || null;
+    const coachNote = m?.interviews?.postMatch?.home?.quote || m?.interviews?.postMatch?.away?.quote || "";
+
+    return {
+      keyMoments: keyMoments.slice(0, 6),
+      scorers: scorers.slice(0, 5),
+      cards: cards.slice(0, 3),
+      savesCount,
+      turningPoint: turningPoint || keyMoments[0],
+      motm,
+      motmRating,
+      coachNote: String(coachNote || "").slice(0, 140),
+    };
+  }
+
+  function prevDayStr(dateStr: string): string {
+    try {
+      const d = new Date(`${dateStr}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 1);
+      return d.toISOString().slice(0, 10);
+    } catch {
+      return dateStr;
+    }
+  }
+
+  function buildRoundKey(f: any): string {
+    const comp = String(f.comp || "").toLowerCase();
+    const cupPath = String(f.cupPath || f.cupStage || "");
+    const roundPart = f.round != null ? String(f.round) : String(f.stage || f.label || f.realDate || f.date || "1");
+    return `${comp}::${cupPath}::${roundPart}`;
+  }
+
+  function listPlayedRounds(): Array<MatchTvPlayedRoundMeta & { rawFixtures: any[] }> {
+    const allFx = ctx.seasonFx();
+    const totals = new Map<string, number>();
+    const doneGroups = new Map<string, any[]>();
+
+    for (const f of allFx) {
+      const comp = String(f.comp || "").toLowerCase();
+      if (!ALLOWED_TV_COMPS.has(comp)) continue;
+      const rk = buildRoundKey(f);
+      totals.set(rk, (totals.get(rk) || 0) + 1);
+      if (f.status === "done") {
+        const arr = doneGroups.get(rk) || [];
+        arr.push(f);
+        doneGroups.set(rk, arr);
+      }
+    }
+
+    const out: Array<MatchTvPlayedRoundMeta & { rawFixtures: any[] }> = [];
+    for (const [rk, rawList] of doneGroups.entries()) {
+      const sorted = [...rawList].sort(
+        (a, b) =>
+          (b.derby ? 1 : 0) - (a.derby ? 1 : 0) ||
+          String(b.realDate || b.date || "").localeCompare(String(a.realDate || a.date || "")) ||
+          String(a.realTime || a.time || "").localeCompare(String(b.realTime || b.time || ""))
+      );
+      const first = sorted[0];
+      const comp = String(first.comp || "").toLowerCase();
+      const compLabel = compLabelRu(comp);
+      const roundLabel = ctx.roundLabel(first);
+      const displayTitle = roundLabel.toLowerCase().includes(compLabel.toLowerCase())
+        ? roundLabel
+        : `${compLabel} · ${roundLabel}`;
+      const latestDate = sorted
+        .map((x) => String(x.realDate || x.date || ""))
+        .filter(Boolean)
+        .sort()
+        .pop() || "";
+      const totalInRound = totals.get(rk) || sorted.length;
+      out.push({
+        roundKey: rk,
+        comp,
+        compLabel,
+        roundLabel,
+        displayTitle,
+        playedCount: sorted.length,
+        totalInRound,
+        isComplete: sorted.length >= totalInRound && totalInRound > 0,
+        latestDate,
+        matchPairs: sorted.map((f) => ({
+          fixtureId: f.id,
+          homeName: ctx.tn(f.home),
+          awayName: ctx.tn(f.away),
+          compLabel,
+          round: roundLabel,
+          derby: !!f.derby,
+        })),
+        rawFixtures: sorted,
+      });
+    }
+
+    out.sort((a, b) => {
+      const dateCmp = String(b.latestDate || "").localeCompare(String(a.latestDate || ""));
+      if (dateCmp !== 0) return dateCmp;
+      if (b.playedCount !== a.playedCount) return b.playedCount - a.playedCount;
+      return compPriority(a.comp) - compPriority(b.comp);
+    });
+
+    return out;
+  }
+
+  function pickTargetPlayedRound(
+    rounds: Array<MatchTvPlayedRoundMeta & { rawFixtures: any[] }>,
+    preferredRoundKey?: string
+  ) {
+    if (!rounds.length) return null;
+    if (preferredRoundKey) {
+      const exact = rounds.find((r) => r.roundKey === preferredRoundKey);
+      if (exact) return exact;
+    }
+    // Предпочитаем самый свежий тур, где сыграно минимум 2 матча (полноценный тур, а не одиночный доигровщик),
+    // либо приоритетно РПЛ / Кубок / ФНЛ среди самых свежих туров
+    const multiMatch = rounds.find((r) => r.playedCount >= 2);
+    return multiMatch || rounds[0];
+  }
+
+  function collectStudioSnapshot(dateStr: string, preferredRoundKey?: string) {
+    const db = ctx.getDb();
+    const ssn = ctx.S();
+    const allFx = ctx.seasonFx();
+    const rplTable = ctx.table("rpl") || [];
+    const fnlTable = ctx.table("fnl") || [];
+    const yestStr = prevDayStr(dateStr);
+
+    const mapDone = (f: any) => {
+      const m = ctx.getMatch(f.id);
+      const mom = extractMatchMoments(f, m);
+      return {
+        id: f.id,
+        comp: f.comp,
+        compLabel: compLabelRu(f.comp),
+        round: ctx.roundLabel(f),
+        homeId: f.home,
+        awayId: f.away,
+        homeName: ctx.tn(f.home),
+        awayName: ctx.tn(f.away),
+        hg: Number(f.hg || 0),
+        ag: Number(f.ag || 0),
+        date: f.realDate || f.date || yestStr,
+        derby: !!f.derby,
+        ...mom,
+      };
+    };
+
+    const playedRounds = listPlayedRounds();
+    const targetRound = pickTargetPlayedRound(playedRounds, preferredRoundKey);
+    const focusedRound: MatchTvPlayedRoundMeta | undefined = targetRound
+      ? {
+          roundKey: targetRound.roundKey,
+          comp: targetRound.comp,
+          compLabel: targetRound.compLabel,
+          roundLabel: targetRound.roundLabel,
+          displayTitle: targetRound.displayTitle,
+          playedCount: targetRound.playedCount,
+          totalInRound: targetRound.totalInRound,
+          isComplete: targetRound.isComplete,
+          latestDate: targetRound.latestDate,
+          matchPairs: targetRound.matchPairs,
+        }
+      : undefined;
+
+    const allDoneFallback = allFx
+      .filter((f) => f.status === "done" && ALLOWED_TV_COMPS.has(String(f.comp || "").toLowerCase()))
+      .sort((a, b) => String(b.realDate || b.date || "").localeCompare(String(a.realDate || a.date || "")))
+      .slice(0, 10);
+
+    const doneMatches = (targetRound ? targetRound.rawFixtures : allDoneFallback).map(mapDone);
+
+    const otherRecentMatches = targetRound
+      ? allFx
+          .filter(
+            (f) =>
+              f.status === "done" &&
+              ALLOWED_TV_COMPS.has(String(f.comp || "").toLowerCase()) &&
+              buildRoundKey(f) !== targetRound.roundKey
+          )
+          .sort((a, b) => String(b.realDate || b.date || "").localeCompare(String(a.realDate || a.date || "")))
+          .slice(0, 4)
+          .map(mapDone)
+      : [];
+
+    const mapUpcoming = (f: any) => {
+      const tHome = ctx.team(f.home);
+      const tAway = ctx.team(f.away);
+      return {
+        id: f.id,
+        comp: f.comp,
+        compLabel: compLabelRu(f.comp),
+        round: ctx.roundLabel(f),
+        homeId: f.home,
+        awayId: f.away,
+        homeName: ctx.tn(f.home),
+        awayName: ctx.tn(f.away),
+        homeStr: Number(tHome?.strength || 70),
+        awayStr: Number(tAway?.strength || 70),
+        matchDate: f.realDate || f.date || dateStr,
+        matchTime: String(f.realTime || f.time || "19:00").slice(0, 5),
+        derby: !!f.derby,
+        weather: f.weatherShort || f.weather || "",
+      };
+    };
+
+    const upcomingAll = allFx
+      .filter((f) => (f.status === "scheduled" || f.status === "queued") && ALLOWED_TV_COMPS.has(String(f.comp || "").toLowerCase()))
+      .sort((a, b) => String(a.realDate || a.date || "").localeCompare(String(b.realDate || b.date || "")) || String(a.realTime || "").localeCompare(String(b.realTime || "")));
+
+    const todayExact = upcomingAll.filter((f) => String(f.realDate || f.date || "") === dateStr).map(mapUpcoming);
+    const upcomingMatches = todayExact.length ? todayExact : upcomingAll.slice(0, 10).map(mapUpcoming);
+    const firstUp = upcomingMatches[0];
+    const upcomingRoundTitle = firstUp
+      ? (firstUp.round.toLowerCase().includes(firstUp.compLabel.toLowerCase())
+          ? firstUp.round
+          : `${firstUp.compLabel} · ${firstUp.round}`)
+      : "Ближайший тур";
+
+    const teamCompMap = new Map<string, string>();
+    for (const t of db.teams || []) teamCompMap.set(t.id, String(t.comp || ""));
+
+    const playersList = Array.isArray(db.players) ? db.players : [];
+    const playerRows = playersList
+      .filter((p: any) => ["rpl", "fnl"].includes(teamCompMap.get(p.teamId) || ""))
+      .map((p: any) => {
+        const st = p.stats?.[ssn] || p.stats || {};
+        const goals = Number(st.goals ?? p.goals ?? 0);
+        const assists = Number(st.assists ?? p.assists ?? 0);
+        const games = Number(st.games ?? st.matches ?? p.games ?? 0);
+        const rating = Number(st.avgRating ?? st.rating ?? p.rating ?? 0);
+        return {
+          id: p.id,
+          name: p.name,
+          pos: p.pos,
+          age: Number(p.age || 24),
+          teamId: p.teamId,
+          teamName: ctx.tn(p.teamId),
+          comp: teamCompMap.get(p.teamId) || "rpl",
+          goals,
+          assists,
+          games,
+          rating: Number(rating.toFixed ? rating.toFixed(2) : rating),
+          ga: goals + assists,
+        };
+      });
+
+    const topScorers = [...playerRows].sort((a, b) => b.goals - a.goals || b.ga - a.ga || b.rating - a.rating).slice(0, 8);
+    const topFnlStars = [...playerRows].filter((p) => p.comp === "fnl").sort((a, b) => b.ga - a.ga || b.rating - a.rating).slice(0, 5);
+
+    const transfers = (Array.isArray(db.transfers) ? db.transfers : [])
+      .slice(-8)
+      .reverse()
+      .map((tr: any) => ({
+        playerName: ctx.player(tr.pid || tr.playerId)?.name || tr.playerName || "Игрок",
+        fromName: ctx.tn(tr.from || tr.fromTeamId) || tr.fromName || "Клуб",
+        toName: ctx.tn(tr.to || tr.toTeamId) || tr.toName || "Зарубежный клуб",
+        typeLabel: tr.type === "loan" ? "Аренда" : "Полноценный трансфер",
+      }));
+
+    const foreignOffers = (Array.isArray(db.foreignOffers) ? db.foreignOffers : [])
+      .slice(-6)
+      .reverse()
+      .map((o: any) => ({
+        playerName: o.playerName || ctx.player(o.playerId)?.name || "Футболист",
+        fromTeamName: o.fromTeamName || ctx.tn(o.fromTeamId),
+        fromComp: teamCompMap.get(o.fromTeamId) || "rpl",
+        foreignClub: o.foreignClubName || "Зарубежный клуб",
+        foreignCountry: o.foreignCountry || "",
+      }));
+
+    const ntMain = ctx.enrichNationalBreak(ctx.ensureNationalTeam("main").current, "main");
+    const ntU21 = ctx.enrichNationalBreak(ctx.ensureNationalTeam("u21").current, "u21");
+
+    return {
+      dateStr,
+      yestStr,
+      season: ssn,
+      focusedRound,
+      upcomingRoundTitle,
+      rplLeaders: rplTable.slice(0, 6).map((r: any) => ({ id: r.id, pos: r.pos, name: r.name, p: r.p || 0, pts: r.pts || 0, gf: r.gf || 0, ga: r.ga || 0 })),
+      rplBottom: rplTable.slice(-4).map((r: any) => ({ id: r.id, pos: r.pos, name: r.name, p: r.p || 0, pts: r.pts || 0 })),
+      fnlLeaders: fnlTable.slice(0, 5).map((r: any) => ({ id: r.id, pos: r.pos, name: r.name, p: r.p || 0, pts: r.pts || 0, gf: r.gf || 0, ga: r.ga || 0 })),
+      doneMatches,
+      otherRecentMatches,
+      todayMatches: todayExact,
+      upcomingMatches,
+      topScorers,
+      topFnlStars,
+      transfers,
+      foreignOffers,
+      nationalMainTitle: ntMain?.title || "Сборная России",
+      nationalMainNext: (ntMain?.matches || []).filter((m: any) => !m.done).slice(0, 2),
+      nationalU21Next: (ntU21?.matches || []).filter((m: any) => !m.done).slice(0, 2),
+      nationalMainCount: ntMain?.finalPlayers?.length || ntMain?.extendedPlayers?.length || 0,
+      nationalU21Count: ntU21?.finalPlayers?.length || ntU21?.extendedPlayers?.length || 0,
+    };
+  }
+
+  function pickPaletteAndFallbackTheme(
+    dateStr: string,
+    episodeNumber: number,
+    snap: ReturnType<typeof collectStudioSnapshot>
+  ): { theme: MatchTvThemeSpec; posterHeadline: string; posterPreviewText: string; posterAgenda: string[] } {
+    const derbyToday = snap.todayMatches.find((m) => m.derby) || snap.upcomingMatches.find((m) => m.derby);
+    const hasCup = snap.focusedRound?.comp === "cup" || snap.todayMatches.some((m) => m.comp === "cup");
+    const hasFnl = snap.focusedRound?.comp === "fnl" || snap.todayMatches.some((m) => m.comp === "fnl");
+    const roundTitle = snap.focusedRound?.displayTitle || "минувшего тура";
+    const matchCount = snap.focusedRound?.playedCount || snap.doneMatches.length;
+
+    const THEMES: MatchTvThemeSpec[] = [
+      {
+        id: "derby_fire",
+        dedicationTitle: `Большой разбор тура: ${roundTitle}`,
+        dedicationSubtitle: "Тактика всех матчей тура, ключевые эпизоды, судейство и расклады на следующую игру",
+        tagline: `АФИША ПРОГРАММЫ · РАЗБОР ${roundTitle.toUpperCase()}`,
+        bgStart: "#12060a",
+        bgMid: "#290c16",
+        bgEnd: "#0c1426",
+        accentPrimary: "#ef4444",
+        accentSecondary: "#f59e0b",
+        badgeBg: "#dc2626",
+      },
+      {
+        id: "crown_race",
+        dedicationTitle: `Итоги и нерв тура: ${roundTitle}`,
+        dedicationSubtitle: "Как сыгранный тур перекроил верхнюю часть таблицы, кто добавил в темпе и что ждёт впереди",
+        tagline: `АФИША ПРОГРАММЫ · ГОНКА ЗА ЛИДЕРСТВО`,
+        bgStart: "#051912",
+        bgMid: "#0b2e21",
+        bgEnd: "#0c1526",
+        accentPrimary: "#10b981",
+        accentSecondary: "#fbbf24",
+        badgeBg: "#059669",
+      },
+      {
+        id: "moments_var",
+        dedicationTitle: `Ночной разбор: все сюжеты ${roundTitle}`,
+        dedicationSubtitle: "Покадровая анатомия голов, сейвы вратарей, решения VAR и превью следующего тура",
+        tagline: `АФИША ПРОГРАММЫ · АНАТОМИЯ ТУРА`,
+        bgStart: "#071124",
+        bgMid: "#0f2242",
+        bgEnd: "#17142e",
+        accentPrimary: "#38bdf8",
+        accentSecondary: "#f472b6",
+        badgeBg: "#0284c7",
+      },
+      {
+        id: "scorers_spotlight",
+        dedicationTitle: `В центре внимания: ${roundTitle} и гонка лидеров`,
+        dedicationSubtitle: "Герои сыгранного тура, тренерские перестановки и прогнозы экспертов без спойлеров",
+        tagline: `АФИША ПРОГРАММЫ · СТУДИЯ МАТЧ ТВ`,
+        bgStart: "#180d29",
+        bgMid: "#2b1647",
+        bgEnd: "#0e1726",
+        accentPrimary: "#a855f7",
+        accentSecondary: "#34d399",
+        badgeBg: "#7c3aed",
+      },
+      {
+        id: "fnl_cup_grit",
+        dedicationTitle: `Кубок и характер лиги: разбор ${roundTitle}`,
+        dedicationSubtitle: "Полная картина тура, глубина составов, выездная логистика и сценарии следующего дня",
+        tagline: `АФИША ПРОГРАММЫ · ТУР В ДЕТАЛЯХ`,
+        bgStart: "#1a1106",
+        bgMid: "#2d1d0a",
+        bgEnd: "#0d1726",
+        accentPrimary: "#f59e0b",
+        accentSecondary: "#60a5fa",
+        badgeBg: "#d97706",
+      },
+    ];
+
+    let chosenIdx = (hashStr(dateStr + roundTitle) + episodeNumber) % THEMES.length;
+    if (derbyToday && episodeNumber % 2 === 1) chosenIdx = 0;
+    else if (hasCup || hasFnl) chosenIdx = 4;
+
+    const theme = THEMES[chosenIdx];
+    const posterHeadline = `НОЧНОЙ РАЗБОР №${episodeNumber}: ${roundTitle.toUpperCase()}`;
+    const posterPreviewText = `В ночном эфире в 00:05 МСК подробно разберём все ${matchCount} матч(а) ${roundTitle}, спорные эпизоды, изменения в таблице и заглянем в ${snap.upcomingRoundTitle}. Итоги матчей и прогнозы экспертов — в программе без предварительных спойлеров.`;
+    const posterAgenda = [
+      `01. Полный разбор тура: ${roundTitle} (${matchCount} матчей)`,
+      `02. Ключевые моменты, сейвы и судейство (VAR)`,
+      `03. Таблицы РПЛ и ФНЛ, гонка бомбардиров`,
+      `04. Инсайды рынка и кандидаты в Сборную России`,
+      `05. Превью ${snap.upcomingRoundTitle} и прогнозы экспертов`,
+    ];
+
+    return { theme, posterHeadline, posterPreviewText, posterAgenda };
+  }
+
+  function buildDailyPanelCast(seedKey: string): { host: MatchTvExpertProfile; experts: MatchTvExpertProfile[]; cast: MatchTvExpertProfile[] } {
+    const rng = makeRng(`cast::${seedKey}`);
+    const hosts = MATCHTV_EXPERTS.filter((x) => x.isHost);
+    const host = hosts[Math.floor(rng() * hosts.length) % hosts.length];
+    const pool = MATCHTV_EXPERTS.filter((x) => !x.isHost);
+    const shuffled = [...pool].sort(() => rng() - 0.5);
+    const chosen = shuffled.slice(0, 5);
+    return {
+      host,
+      experts: chosen,
+      cast: [host, ...chosen],
+    };
+  }
+
+  function buildDeterministicPredictions(
+    episodeId: string,
+    dateStr: string,
+    experts: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>
+  ): MatchTvExpertPrediction[] {
+    const rng = makeRng(`preds::${episodeId}::${dateStr}`);
+    const poolFx = snap.todayMatches.length ? snap.todayMatches : snap.upcomingMatches;
+    if (!poolFx.length) return [];
+
+    const preds: MatchTvExpertPrediction[] = [];
+    const targetCount = Math.min(5, Math.max(poolFx.length >= 3 ? 4 : poolFx.length, experts.length));
+
+    for (let i = 0; i < targetCount; i++) {
+      const ex = experts[i % experts.length];
+      const fx = poolFx[i % poolFx.length];
+      const diff = (Number(fx.homeStr || 70) + 3) - Number(fx.awayStr || 70);
+
+      let hg = 1;
+      let ag = 1;
+      let scenarioTitle = "Вязкая борьба до концовки";
+      let scenarioText = "";
+
+      if (ex.id === "radimov" || ex.id === "krestinin") {
+        if (diff >= 5) {
+          hg = 1; ag = 0;
+          scenarioTitle = "Прагматичная победа хозяев";
+          scenarioText = `«${fx.homeName}» закроет середину и дожмёт за счёт стандарта во втором тайме.`;
+        } else if (diff <= -5) {
+          hg = 0; ag = 1;
+          scenarioTitle = "Гостевая дисциплина";
+          scenarioText = `«${fx.awayName}» выдержит стартовый натиск и поймает соперника на контратаке.`;
+        } else {
+          hg = 1; ag = 1;
+          scenarioTitle = "Боевая ничья без рисков";
+          scenarioText = `Команды обменяются голами после перерыва, но закроются в финальные 15 минут.`;
+        }
+      } else if (ex.id === "arshavin" || ex.id === "genich") {
+        if (diff >= 4) {
+          hg = 2; ag = 1;
+          scenarioTitle = "Класс атаки решит во 2-м тайме";
+          scenarioText = `«${fx.homeName}» пропустит в быстрой атаке, но высокий темп на флангах перевернёт счёт.`;
+        } else if (diff <= -4) {
+          hg = 1; ag = 2;
+          scenarioTitle = "Атакующий выезд гостей";
+          scenarioText = `«${fx.awayName}» быстрее распорядится мячом в штрафной и заберёт три очка.`;
+        } else {
+          hg = 2; ag = 2;
+          scenarioTitle = "Яркая перестрелка";
+          scenarioText = `Быстрый первый гол вскроет игру, и команды выдадут зрелищный матч с моментами.`;
+        }
+      } else if (ex.id === "mor" || ex.id === "melamed") {
+        const spicy = rng() > 0.45;
+        if (spicy && diff > 0) {
+          hg = 1; ag = 2;
+          scenarioTitle = "Сенсация за счёт контратак";
+          scenarioText = `Хозяева увлекутся давлением и получат две острые ответки от «${fx.awayName}».`;
+        } else {
+          hg = 3; ag = 1;
+          scenarioTitle = "Голевой прорыв";
+          scenarioText = `Ранний мяч «${fx.homeName}» заставит соперника раскрыться и приведёт к крупной победе.`;
+        }
+      } else {
+        if (diff >= 3) {
+          hg = 2; ag = 0;
+          scenarioTitle = "Контроль и победа на классе";
+          scenarioText = `«${fx.homeName}» заберёт контроль центра поля и не позволит создать остроту у своих ворот.`;
+        } else if (diff <= -3) {
+          hg = 0; ag = 2;
+          scenarioTitle = "Уверенная игра гостей";
+          scenarioText = `«${fx.awayName}» использует преимущество в скорости переходов и заберёт выездной матч.`;
+        } else {
+          hg = 1; ag = 1;
+          scenarioTitle = "Равный баланс сил";
+          scenarioText = `Тяжёлый матч на три результата: ни одна из сторон не получит длинного перевеса.`;
+        }
+      }
+
+      const outcome: "1" | "X" | "2" = hg > ag ? "1" : ag > hg ? "2" : "X";
+      preds.push({
+        id: `prd_${ctx.uid()}`,
+        episodeId,
+        dateStr,
+        expertId: ex.id,
+        expertName: ex.shortName,
+        expertAccent: ex.accent,
+        fixtureId: fx.id,
+        comp: fx.comp,
+        compLabel: fx.compLabel,
+        homeId: fx.homeId,
+        awayId: fx.awayId,
+        homeName: fx.homeName,
+        awayName: fx.awayName,
+        matchDate: fx.matchDate,
+        matchTime: fx.matchTime,
+        predHomeGoals: hg,
+        predAwayGoals: ag,
+        predictedScore: `${hg}:${ag}`,
+        predictedOutcome: outcome,
+        scenarioTitle,
+        scenarioText,
+        status: "pending",
+        pointsEarned: 0,
+      });
+    }
+
+    return preds;
+  }
+
+  async function generateShowBlueprintWithAi(
+    episodeId: string,
+    episodeNumber: number,
+    dateStr: string,
+    host: MatchTvExpertProfile,
+    experts: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    baseThemeSpec: { theme: MatchTvThemeSpec; posterHeadline: string; posterPreviewText: string; posterAgenda: string[] }
+  ): Promise<{
+    themeSpec: { theme: MatchTvThemeSpec; posterHeadline: string; posterPreviewText: string; posterAgenda: string[] };
+    predictions: MatchTvExpertPrediction[];
+  }> {
+    const poolFx = (snap.todayMatches.length ? snap.todayMatches : snap.upcomingMatches).slice(0, 6);
+    const roundTitle = snap.focusedRound?.displayTitle || "Сыгранный тур";
+
+    const sys = `Ты — главный редактор и шеф-продюсер ночной аналитической программы «Ночной разбор» на телеканале «Матч ТВ» (афиша выходит в 00:01 МСК, сам эфир — в 00:05 МСК).
+Твоя задача — подготовить две части выпуска в одном JSON:
+1) АФИШУ ПРОГРАММЫ (строго БЕЗ СПОЙЛЕРОВ!):
+   - Афиша — это анонс телепередачи для зрителя, который ещё НЕ смотрел эфир!
+   - НА АФИШЕ СТРОГО ЗАПРЕЩЕНО указывать счета сыгранных матчей (никаких "6:2", "2:1", "0:0"), фамилии авторов голов, судейские вердикты и предсказанные экспертами счета!
+   - Афиша должна интриговать, называть конкретный разбираемый тур («${roundTitle}»), ключевые темы выпуска и рубрики эфира.
+2) ПРОГНОЗЫ ЭКСПЕРТОВ (для финального блока самой программы, НЕ для афиши):
+   - Для каждого из 5 экспертов студии придумай авторский сценарий и точный счёт на один из предстоящих матчей (без букмекерских коэффициентов и денег).`;
+
+    const prompt = `Выпуск №${episodeNumber} (${dateStr}).
+Ведущий: ${host.id} (${host.name}).
+Эксперты в студии:
+${experts.map((e) => `- ${e.id} (${e.shortName}): ${e.specialty}. Стиль прогнозов: ${e.forecastStyle}`).join("\n")}
+
+Конкретный сыгранный тур в центре программы: ${roundTitle} (сыграно матчей: ${snap.doneMatches.length}).
+Матчи этого тура (ДЛЯ ВДОХНОВЕНИЯ ТЕМЫ, НО НЕ СПОЙЛЬ СЧЁТ В АФИШЕ!):
+${snap.doneMatches.map((m) => `- ${m.homeName} — ${m.awayName} (счёт ${m.hg}:${m.ag}, перелом: ${m.turningPoint})`).join("\n")}
+
+Следующий тур / ближайшие матчи для прогнозов экспертов (используй ТОЛЬКО эти fixtureId):
+${poolFx.map((f) => `- fixtureId: "${f.id}", пара: "${f.homeName} — ${f.awayName}", турнир: "${f.compLabel}", раунд: "${f.round}", время: "${f.matchDate} ${f.matchTime}", сила хозяев/гостей: ${f.homeStr}/${f.awayStr}${f.derby ? ", ДЕРБИ" : ""}`).join("\n")}
+
+Верни строго JSON-объект вида:
+{
+  "tagline": "короткая строка рубрики афиши заглавными, без счёта",
+  "dedicationTitle": "интригующий заголовок темы выпуска о ${roundTitle}, без счёта",
+  "dedicationSubtitle": "1 предложение — о чём пойдёт разговор в туре, без спойлеров",
+  "posterHeadline": "яркий заголовок афиши программы про ${roundTitle}, без счёта",
+  "posterPreviewText": "2 живых предложения анонса телепрограммы для зрителей в 00:05 МСК, без счётов и спойлеров",
+  "posterAgenda": [
+    "01. ...",
+    "02. ...",
+    "03. ...",
+    "04. ...",
+    "05. ..."
+  ],
+  "predictions": [
+    {
+      "expertId": "один из id экспертов",
+      "fixtureId": "один из fixtureId выше",
+      "predHomeGoals": 2,
+      "predAwayGoals": 1,
+      "scenarioTitle": "короткое название сценария (3-6 слов)",
+      "scenarioText": "1-2 предложения тактического обоснования счёта"
+    }
+  ]
+}`;
+
+    const parsed = await callMatchTvAi(sys, prompt, {
+      json: true,
+      task: "matchtv_show_blueprint",
+      max: 4500,
+    });
+
+    const cleanHeadline = stripPosterSpoilers(parsed?.posterHeadline || "") || baseThemeSpec.posterHeadline;
+    const cleanDedication = stripPosterSpoilers(parsed?.dedicationTitle || "") || baseThemeSpec.theme.dedicationTitle;
+    const cleanSubtitle = stripPosterSpoilers(parsed?.dedicationSubtitle || "") || baseThemeSpec.theme.dedicationSubtitle;
+    const cleanTagline = stripPosterSpoilers(parsed?.tagline || "") || baseThemeSpec.theme.tagline;
+    const cleanPreview = stripPosterSpoilers(parsed?.posterPreviewText || "") || baseThemeSpec.posterPreviewText;
+
+    const rawAgenda = Array.isArray(parsed?.posterAgenda)
+      ? parsed.posterAgenda.map((x: any) => stripPosterSpoilers(String(x || ""))).filter((x: string) => x.length >= 6).slice(0, 5)
+      : [];
+    const posterAgenda = rawAgenda.length >= 3 ? rawAgenda : baseThemeSpec.posterAgenda;
+
+    const themeSpec = {
+      theme: {
+        ...baseThemeSpec.theme,
+        tagline: clampText(cleanTagline, 68),
+        dedicationTitle: clampText(cleanDedication, 110),
+        dedicationSubtitle: clampText(cleanSubtitle, 140),
+      },
+      posterHeadline: clampText(cleanHeadline, 100),
+      posterPreviewText: clampText(cleanPreview, 320),
+      posterAgenda,
+    };
+
+    const fxMap = new Map(poolFx.map((f) => [f.id, f]));
+    const expertSet = new Map(experts.map((e) => [e.id, e]));
+    const rawPreds = Array.isArray(parsed?.predictions) ? parsed.predictions : [];
+    const predictions: MatchTvExpertPrediction[] = [];
+    const usedExperts = new Set<string>();
+
+    for (let i = 0; i < rawPreds.length && predictions.length < 5; i++) {
+      const rp = rawPreds[i];
+      if (!rp) continue;
+      const ex = expertSet.get(String(rp.expertId)) || experts[predictions.length % experts.length];
+      if (usedExperts.has(ex.id)) continue;
+      const fx = fxMap.get(String(rp.fixtureId)) || poolFx[predictions.length % Math.max(1, poolFx.length)];
+      if (!fx) continue;
+
+      const hg = Math.max(0, Math.min(6, Math.round(Number(rp.predHomeGoals ?? 1))));
+      const ag = Math.max(0, Math.min(6, Math.round(Number(rp.predAwayGoals ?? 1))));
+      const outcome: "1" | "X" | "2" = hg > ag ? "1" : ag > hg ? "2" : "X";
+      usedExperts.add(ex.id);
+
+      predictions.push({
+        id: `prd_${ctx.uid()}`,
+        episodeId,
+        dateStr,
+        expertId: ex.id,
+        expertName: ex.shortName,
+        expertAccent: ex.accent,
+        fixtureId: fx.id,
+        comp: fx.comp,
+        compLabel: fx.compLabel,
+        homeId: fx.homeId,
+        awayId: fx.awayId,
+        homeName: fx.homeName,
+        awayName: fx.awayName,
+        matchDate: fx.matchDate,
+        matchTime: fx.matchTime,
+        predHomeGoals: hg,
+        predAwayGoals: ag,
+        predictedScore: `${hg}:${ag}`,
+        predictedOutcome: outcome,
+        scenarioTitle: clampText(String(rp.scenarioTitle || "Тактический сценарий"), 70),
+        scenarioText: clampText(String(rp.scenarioText || `«${fx.homeName}» и «${fx.awayName}» проведут напряжённую встречу с борьбой за инициативу.`), 220),
+        status: "pending",
+        pointsEarned: 0,
+      });
+    }
+
+    if (predictions.length === 0 && poolFx.length > 0) {
+      return {
+        themeSpec,
+        predictions: buildDeterministicPredictions(episodeId, dateStr, experts, snap),
+      };
+    }
+
+    // Если ИИ выдал меньше экспертов, дополним недостающих экспертов из оставшихся пар
+    if (predictions.length < Math.min(5, experts.length) && poolFx.length > 0) {
+      const fallbackAll = buildDeterministicPredictions(episodeId, dateStr, experts, snap);
+      for (const fp of fallbackAll) {
+        if (predictions.length >= Math.min(5, experts.length)) break;
+        if (!usedExperts.has(fp.expertId)) {
+          usedExperts.add(fp.expertId);
+          predictions.push(fp);
+        }
+      }
+    }
+
+    return { themeSpec, predictions };
+  }
+
+  function buildDeterministicActLines(
+    actIndex: number,
+    host: MatchTvExpertProfile,
+    experts: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    predictions: MatchTvExpertPrediction[],
+    settledPrev: MatchTvEpisode["settledPrevSummary"],
+    theme: MatchTvThemeSpec
+  ): Array<{
+    speakerId: string;
+    text: string;
+    topicTag: string;
+    focusComp?: string;
+    focusTeamId?: string;
+    focusTeamName?: string;
+    focusPlayerId?: string;
+    focusPlayerName?: string;
+    focusFixtureId?: string;
+    predictionId?: string;
+  }> {
+    const out: any[] = [];
+    const e0 = experts[0], e1 = experts[1], e2 = experts[2], e3 = experts[3], e4 = experts[4];
+    const push = (prof: MatchTvExpertProfile, text: string, topicTag: string, extra?: any) => {
+      out.push({ speakerId: prof.id, text: text.trim(), topicTag, ...(extra || {}) });
+    };
+
+    const roundTitle = snap.focusedRound?.displayTitle || "минувшего тура";
+    const doneAll = snap.doneMatches;
+    const top1 = snap.rplLeaders[0];
+    const top2 = snap.rplLeaders[1];
+    const top3 = snap.rplLeaders[2];
+    const bot0 = snap.rplBottom[0];
+    const bot1 = snap.rplBottom[snap.rplBottom.length - 1];
+    const fnl0 = snap.fnlLeaders[0];
+    const fnl1 = snap.fnlLeaders[1];
+    const s0 = snap.topScorers[0];
+    const s1 = snap.topScorers[1];
+    const s2 = snap.topScorers[2];
+    const fnlStar = snap.topFnlStars[0];
+    const todayList = snap.todayMatches.length ? snap.todayMatches : snap.upcomingMatches;
+
+    if (actIndex === 0) {
+      push(host, `Доброй ночи, страна! На часах 00:05 по Москве — после нашей афиши в 00:01 мы начинаем большой «Ночной разбор» на «Матч ТВ»! Сегодня со мной в студии ${e0.shortName}, ${e1.shortName}, ${e2.shortName}, ${e3.shortName} и ${e4.shortName}.`, "Открытие 00:05");
+      push(host, `Главная тема ночи: полный разбор конкретного сыгранного тура — ${roundTitle} (${doneAll.length} матчей). Разберём каждую игру, спорные моменты и заглянем в ${snap.upcomingRoundTitle}.`, "Тема выпуска");
+      push(e0, `Отличный формат, ${host.shortName}: смотрим не на одну выхваченную игру, а на всю картину ${roundTitle} целиком — тогда сразу видны реальные тренды чемпионата!`, "Открытие");
+      push(e1, `Тем более в ${roundTitle} накопилось достаточно сюжетов, чтобы спорить до самого финального блока.`, "Открытие");
+
+      if (settledPrev.length) {
+        const exact = settledPrev.find((p) => p.status === "exact");
+        const outHit = settledPrev.find((p) => p.status === "outcome");
+        const miss = settledPrev.find((p) => p.status === "missed");
+        push(host, `По традиции с первых минут проверяем вчерашние сценарии и прогнозы счёта наших экспертов!`, "Проверка прогнозов");
+        if (exact) push(e2, `Браво, ${exact.expertName}: в игре «${exact.matchTitle}» назван точный счёт ${exact.predictedScore} — и на табло ровно ${exact.resultScore}!`, "Точный счёт!");
+        if (outHit) push(e3, `${outHit.expertName} тоже попал в характер встречи «${outHit.matchTitle}»: прогноз ${outHit.predictedScore}, итог ${outHit.resultScore}.`, "Верный исход");
+        if (miss) push(e4, `А в паре «${miss.matchTitle}» вышел сюрприз — ждали ${miss.predictedScore}, получилось ${miss.resultScore}.`, "Сюрприз");
+      } else {
+        push(e2, `В финале этого выпуска каждый назовёт сценарий и точный счёт на ${snap.upcomingRoundTitle} — без всяких коэффициентов, только футбол.`, "Прогнозы");
+      }
+      push(host, `Переходим к первому большому блоку — разбираем все матчи ${roundTitle}!`, "Переход");
+    }
+
+    if (actIndex === 1) {
+      push(host, `Блок «Полный разбор тура»: в фокусе ${roundTitle} (${doneAll.length} сыгранных встреч). Идём по каждому матчу этого тура!`, "Разбор тура");
+      doneAll.forEach((dm, idx) => {
+        const spA = experts[idx % experts.length];
+        const spB = experts[(idx + 1) % experts.length];
+        push(host, `Матч №${idx + 1} тура: «${dm.homeName}» — «${dm.awayName}» (${dm.hg}:${dm.ag}, ${dm.compLabel}). Что стало решающим в этой игре?`, `Матч ${idx + 1}`, { focusComp: dm.comp, focusFixtureId: dm.id });
+        push(spA, `По «${dm.homeName}» — «${dm.awayName}» (${dm.hg}:${dm.ag}): ключевым стал отрезок вокруг события «${dm.turningPoint}», где одна из сторон лучше распорядилась пространством.`, "Тактика матча", { focusFixtureId: dm.id });
+        push(spB, dm.coachNote ? `Плюс после матча тренер подчеркнул: «${dm.coachNote}» — это точно передаёт атмосферу встречи.` : `Скамейка и перестроения во втором тайме окончательно закрепили рисунок этой игры.`, "После игры", { focusFixtureId: dm.id });
+      });
+      push(e4, `Если сложить все матчи ${roundTitle} вместе, виден общий нерв: команды всё смелее прессингуют и не боятся рисковать в концовках.`, "Итог тура");
+      push(host, `Теперь ставим на паузу главные эпизоды ${roundTitle} и включаем блок разбора моментов!`, "Переход");
+    }
+
+    if (actIndex === 2) {
+      push(host, `Блок «Разбор моментов тура ${roundTitle}»: голы, спасения вратарей, карточки и работа VAR.`, "Разбор моментов");
+      doneAll.forEach((dm, idx) => {
+        const spA = experts[idx % experts.length];
+        const spB = experts[(idx + 2) % experts.length];
+        push(host, `Эпизод из матча «${dm.homeName}» — «${dm.awayName}» (${dm.hg}:${dm.ag}): ${dm.turningPoint}.`, "Эпизод тура", { focusFixtureId: dm.id });
+        if (dm.keyMoments.length) {
+          push(spA, `Хронология эпизодов: ${dm.keyMoments.slice(0, 3).join("; ")}. Обратите внимание на выбор позиции в штрафной перед ударом.`, "Голы и моменты", { focusFixtureId: dm.id });
+        }
+        push(spB, dm.cards.length ? `Судейский акцент — ${dm.cards[0]}, решение арбитра прямо повлияло на концовку.` : `Арбитры и VAR отработали последовательно, не ломая темп игры паузами.`, "VAR и судейство", { focusFixtureId: dm.id });
+      });
+      push(host, `Все ключевые кадры ${roundTitle} разобраны — смотрим, как они изменили турнирные таблицы!`, "Переход");
+    }
+
+    if (actIndex === 3) {
+      push(host, `Таблицы и лидеры сезона ${snap.season} после ${roundTitle}. ${top1 ? `В РПЛ лидирует «${top1.name}» (${top1.pts} очк.)` : "В РПЛ плотная гонка"}${top2 ? `, рядом «${top2.name}» (${top2.pts} очк.)` : ""}${top3 ? ` и «${top3.name}» (${top3.pts} очк.)` : ""}.`, "Таблица РПЛ", { focusComp: "rpl" });
+      if (top1 && top2) push(e2, `У «${top1.name}» разница мячей ${top1.gf}:${top1.ga}, у «${top2.name}» — ${top2.gf}:${top2.ga}. Каждое очко сейчас на вес золота.`, "Лидеры");
+      if (bot0 && bot1) push(e1, `Внизу РПЛ кипит борьба между «${bot0.name}» (${bot0.pts} очк.) и «${bot1.name}» (${bot1.pts} очк.).`, "Зона вылета");
+      if (fnl0) push(e3, `В ФНЛ задаёт темп «${fnl0.name}» (${fnl0.pts} очк.)${fnl1 ? `, следом «${fnl1.name}» (${fnl1.pts} очк.)` : ""}.`, "Таблица ФНЛ");
+      if (s0) push(e0, `Среди бомбардиров впереди ${s0.name} («${s0.teamName}», ${s0.goals}+${s0.assists}, ср. оценка ${s0.rating}).`, "Бомбардиры");
+      if (s1) push(e4, `Вплотную идёт ${s1.name} («${s1.teamName}», ${s1.goals}+${s1.assists}), а в тени трудится ${s2?.name || "группа преследователей"}.`, "Снайперы");
+      if (fnlStar) push(e1, `В Первой лиге выделяется ${fnlStar.name} («${fnlStar.teamName}», ${fnlStar.goals}+${fnlStar.assists}).`, "Лидеры ФНЛ");
+      push(host, `Переходим к трансферному рынку и повестке Сборной России.`, "Переход");
+    }
+
+    if (actIndex === 4) {
+      push(host, `Пятый блок: свежие трансферы, зарубежный скаутинг и дела Сборной России.`, "Инсайды и сборная");
+      if (snap.transfers.length) {
+        const tr = snap.transfers[0];
+        push(e3, `На рынке обсуждают переход ${tr.playerName} («${tr.fromName}» → «${tr.toName}», ${tr.typeLabel}).`, "Трансферы");
+      } else {
+        push(e3, `Клубы сейчас действуют точечно, подбирая игроков строго под схему главного тренера.`, "Рынок");
+      }
+      if (snap.foreignOffers.length) {
+        const fo = snap.foreignOffers[0];
+        push(e0, `Зарубежные скауты из «${fo.foreignClub}» присматриваются к ${fo.playerName} («${fo.fromTeamName}»).`, "Зарубежный интерес");
+      }
+      push(e1, `По ФНЛ картина трезвая: европейские гранды туда не заходят — возможен лишь редкий интерес от скромных зарубежных клубов.`, "Реалии ФНЛ");
+      const ntNext = snap.nationalMainNext[0];
+      push(host, `По Сборной России: ${ntNext ? `впереди игра против «${ntNext.opponent}» (${ntNext.date}).` : `в расширенном пуле ${snap.nationalMainCount || 30} кандидатов, в U21 — ${snap.nationalU21Count || 24}.`}`, "Сборная России");
+      push(e2, `Каждый удачный тур вроде ${roundTitle} сразу поднимает акции кандидатов перед тренерским штабом сборной.`, "Вызов");
+      push(host, `А теперь смотрим вперёд — к ${snap.upcomingRoundTitle}!`, "Переход");
+    }
+
+    if (actIndex === 5) {
+      push(host, `Шестой блок: превью ближайших игр (${snap.upcomingRoundTitle})!`, "Следующий тур");
+      todayList.slice(0, 4).forEach((fm, idx) => {
+        const sp1 = experts[idx % experts.length];
+        const sp2 = experts[(idx + 2) % experts.length];
+        push(host, `Пара «${fm.homeName}» — «${fm.awayName}» (${fm.compLabel}, ${fm.round}, ${fm.matchDate} ${fm.matchTime})${fm.derby ? " — ГЛАВНОЕ ДЕРБИ!" : ""}.`, "Превью матча", { focusFixtureId: fm.id });
+        push(sp1, `Хозяева постараются навязать давление с первых минут${fm.weather ? ` (погода: ${fm.weather})` : ""}, но гостям важно не потерять структуру при первом пасе.`, "Тактика");
+        push(sp2, `Исход в этой паре могут решить замены после 65-й минуты и стандарты.`, "Детали");
+      });
+      push(host, `Переходим к финалу программы — сценариям и точным прогнозам экспертов!`, "Переход");
+    }
+
+    if (actIndex === 6) {
+      push(host, `Седьмой блок: авторские сценарии и прогнозы счёта на ${snap.upcomingRoundTitle}.`, "Прогнозы");
+      predictions.forEach((pr, idx) => {
+        const prof = EXPERT_MAP.get(pr.expertId) || experts[idx % experts.length];
+        const opp = experts[(idx + 2) % experts.length];
+        push(host, `${prof.shortName}, какой сценарий в паре «${pr.homeName}» — «${pr.awayName}»?`, "Сценарий игры", { focusFixtureId: pr.fixtureId, predictionId: pr.id });
+        push(prof, `Мой сценарий — «${pr.scenarioTitle}». ${pr.scenarioText} Ставлю на счёт ${pr.predictedScore}.`, "Прогноз счёта", { focusFixtureId: pr.fixtureId, predictionId: pr.id });
+        push(opp, `Интересная версия ${pr.predictedScore}, посмотрим, как сработает план на первые полчаса!`, "Мнение студии", { predictionId: pr.id });
+      });
+      push(host, `Спасибо команде студии за глубокий разбор ${roundTitle}! Зрители «Матч ТВ» — до встречи в следующем ночном эфире!`, "Закрытие");
+    }
+
+    return out;
+  }
+
+  function calibrateAndAssembleShow(
+    rawActsLines: any[][],
+    host: MatchTvExpertProfile,
+    experts: MatchTvExpertProfile[],
+    cast: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    predictions: MatchTvExpertPrediction[],
+    settledPrevSummary: MatchTvEpisode["settledPrevSummary"],
+    themeSpec: { theme: MatchTvThemeSpec; posterHeadline: string; posterPreviewText: string; posterAgenda: string[] },
+    generatedBy: "ai" | "hybrid" | "engine",
+    episodeId: string,
+    episodeNumber: number,
+    dateStr: string,
+    airStartedAt: number,
+    posterPublishedAt: number
+  ): MatchTvEpisode {
+    const actsCopy = rawActsLines.map((arr) => [...(arr || [])]);
+    const validCastIds = new Set(cast.map((c) => c.id));
+    const countReplicas = () => actsCopy.reduce((s, a) => s + a.length, 0);
+    const roundTitle = snap.focusedRound?.displayTitle || "сыгранного тура";
+
+    const extraPool = (actIdx: number, iter: number) => {
+      const top1 = snap.rplLeaders[0]?.name || "лидера РПЛ";
+      const m0 = snap.doneMatches[iter % Math.max(1, snap.doneMatches.length)];
+      const u0 = snap.todayMatches[iter % Math.max(1, snap.todayMatches.length)] || snap.upcomingMatches[0];
+      const sc0 = snap.topScorers[0]?.name || "главного бомбардира";
+      const exA = experts[iter % experts.length];
+      const exB = experts[(iter + 1) % experts.length];
+
+      const bank: Record<number, Array<{ speakerId: string; text: string; topicTag: string }>> = {
+        0: [
+          { speakerId: exA.id, text: `Формат разбора целого тура (${roundTitle}) даёт честную картину силы клубов на дистанции.`, topicTag: "Формат" },
+          { speakerId: exB.id, text: `И зрителям интересно сверить вчерашние прогнозы с реальным счётом на табло без всяких скидок.`, topicTag: "Проверка" },
+        ],
+        1: [
+          { speakerId: exA.id, text: m0 ? `В паре «${m0.homeName}» — «${m0.awayName}» (${m0.hg}:${m0.ag}) особенно бросилась в глаза смелость прессинга после потери мяча.` : `В этом туре команды заметно добавили в интенсивности прессинга.`, topicTag: "Разбор тура" },
+          { speakerId: exB.id, text: `Именно на таких деталях в ${roundTitle} и строится разница между претендентами и середняками.`, topicTag: "Итоги тура" },
+        ],
+        2: [
+          { speakerId: exA.id, text: `Если пересмотреть ключевые эпизоды ${roundTitle} на паузе, в половине голов решала реакция на подборе у штрафной.`, topicTag: "Моменты тура" },
+          { speakerId: exB.id, text: `А вратари в этом туре несколько раз спасали команды буквально с ленточки ворот.`, topicTag: "Сейвы" },
+        ],
+        3: [
+          { speakerId: exA.id, text: `Плотность таблицы после ${roundTitle} остаётся такой, что две победы подряд меняют задачи клуба на месяц вперёд.`, topicTag: "Таблица" },
+          { speakerId: exB.id, text: `И у ${sc0} сейчас идеальная реализация моментов в завершающей фазе атак.`, topicTag: "Бомбардиры" },
+        ],
+        4: [
+          { speakerId: exA.id, text: `Селекция сейчас всё точнее: клубы берут игроков под конкретную роль, а не просто ради громкого имени.`, topicTag: "Трансферы" },
+          { speakerId: exB.id, text: `В сборной России и U21 конкуренция растёт буквально после каждого сыгранного тура.`, topicTag: "Сборная" },
+        ],
+        5: [
+          { speakerId: exA.id, text: u0 ? `В предстоящем матче «${u0.homeName}» — «${u0.awayName}» ключевыми будут первые 20 минут и борьба за подборы.` : `Перед ${snap.upcomingRoundTitle} важно оценить восстановление лидеров.`, topicTag: "Следующий тур" },
+          { speakerId: exB.id, text: `А замены во втором тайме могут полностью перевернуть темп игры.`, topicTag: "Тактика" },
+        ],
+        6: [
+          { speakerId: exA.id, text: `Все прогнозы на ${snap.upcomingRoundTitle} сделаны по игровой форме, а не наугад — завтра проверим их в студии!`, topicTag: "Прогнозы" },
+          { speakerId: exB.id, text: `Ждём яркого футбола, честной борьбы и громких сюжетов для следующего выпуска.`, topicTag: "Итоги" },
+        ],
+      };
+      const arr = bank[actIdx] || [];
+      return arr[iter % Math.max(1, arr.length)];
+    };
+
+    // Если ИИ сгенерировал достаточно реплик (>= 115), не добавляем синтетических вставок вообще
+    let guard = 0;
+    while (countReplicas() < TARGET_MIN_REPLICAS && guard < 60) {
+      const aIdx = guard % 7;
+      const cand = extraPool(aIdx, Math.floor(guard / 7));
+      if (cand && !actsCopy[aIdx].some((x) => x.text === cand.text)) {
+        const pos = Math.max(1, actsCopy[aIdx].length - 1);
+        actsCopy[aIdx].splice(pos, 0, { ...cand });
+      } else {
+        const exA = experts[guard % experts.length];
+        const m0 = snap.doneMatches[guard % Math.max(1, snap.doneMatches.length)];
+        const synth = m0
+          ? `Ещё раз отмечу в ${roundTitle} игру «${m0.homeName}» — «${m0.awayName}» (${m0.hg}:${m0.ag}): дисциплина при возвращении назад стала определяющей.`
+          : `Детали в единоборствах и концовках таймов в этом туре решали судьбу очков.`;
+        const pos = Math.max(1, actsCopy[aIdx].length - 1);
+        actsCopy[aIdx].splice(pos, 0, { speakerId: exA.id, text: synth, topicTag: "Дискуссия" });
+      }
+      guard++;
+    }
+
+    while (countReplicas() > TARGET_MAX_REPLICAS) {
+      let longestIdx = 0;
+      for (let i = 1; i < actsCopy.length; i++) {
+        if (actsCopy[i].length > actsCopy[longestIdx].length) longestIdx = i;
+      }
+      if (actsCopy[longestIdx].length <= 12) break;
+      actsCopy[longestIdx].splice(actsCopy[longestIdx].length - 2, 1);
+    }
+
+    const flatLines: MatchTvShowLine[] = [];
+    const actsMeta: MatchTvShowAct[] = [];
+    let cursorSec = 0;
+    let lineIdx = 0;
+
+    for (let aIdx = 0; aIdx < 7; aIdx++) {
+      const aDef = ACT_DEFS[aIdx];
+      const actStart = cursorSec;
+      const arr = actsCopy[aIdx] || [];
+      for (const raw of arr) {
+        const spId = validCastIds.has(raw.speakerId) ? raw.speakerId : cast[lineIdx % cast.length].id;
+        const prof = EXPERT_MAP.get(spId) || host;
+        const dur = estimateReplicaSec(raw.text);
+        flatLines.push({
+          id: `tvl_${episodeId}_${lineIdx}`,
+          index: lineIdx,
+          actIndex: aIdx,
+          actTitle: aDef.title,
+          speakerId: prof.id,
+          speakerName: prof.name,
+          speakerRole: prof.roleTitle,
+          speakerBadge: prof.badge,
+          accent: prof.accent,
+          text: String(raw.text || "").trim(),
+          topicTag: String(raw.topicTag || aDef.title),
+          focusComp: raw.focusComp,
+          focusTeamId: raw.focusTeamId,
+          focusTeamName: raw.focusTeamName,
+          focusPlayerId: raw.focusPlayerId,
+          focusPlayerName: raw.focusPlayerName,
+          focusFixtureId: raw.focusFixtureId,
+          predictionId: raw.predictionId,
+          durationSec: dur,
+          startSec: cursorSec,
+          endSec: cursorSec + dur,
+        });
+        cursorSec += dur;
+        lineIdx++;
+      }
+      actsMeta.push({
+        actIndex: aIdx,
+        title: aDef.title,
+        subtitle: aDef.subtitle,
+        startSec: actStart,
+        endSec: cursorSec,
+        replicaCount: arr.length,
+      });
+    }
+
+    if (cursorSec < TARGET_MIN_SEC || cursorSec > TARGET_MAX_SEC) {
+      const target = cursorSec < TARGET_MIN_SEC ? 750 : 845;
+      const scale = target / Math.max(1, cursorSec);
+      let c = 0;
+      for (const ln of flatLines) {
+        const newDur = Math.max(4, Math.min(10, Math.round(ln.durationSec * scale)));
+        ln.durationSec = newDur;
+        ln.startSec = c;
+        ln.endSec = c + newDur;
+        c += newDur;
+      }
+      cursorSec = c;
+      for (const act of actsMeta) {
+        const actLines = flatLines.filter((x) => x.actIndex === act.actIndex);
+        if (actLines.length) {
+          act.startSec = actLines[0].startSec;
+          act.endSec = actLines[actLines.length - 1].endSec;
+        }
+      }
+    }
+
+    // Хайлайты для афиши — строго БЕЗ спойлеров счёта!
+    const highlights: string[] = [
+      `Тур в разборе: ${roundTitle} (${snap.doneMatches.length} матчей)`,
+      `Анализ моментов, голов, сейвов вратарей и решений VAR`,
+      `Следующий тур: ${snap.upcomingRoundTitle}`,
+      `Прогнозы и сценарии экспертов: ${predictions.length} пар(ы) дня в эфире 00:05`,
+    ];
+
+    const todayMatchesPreview = (snap.todayMatches.length ? snap.todayMatches : snap.upcomingMatches)
+      .slice(0, 8)
+      .map((m) => ({
+        id: m.id,
+        compLabel: m.compLabel,
+        pair: `${m.homeName} — ${m.awayName}`,
+        time: `${m.matchDate} ${m.matchTime}`,
+        round: m.round,
+      }));
+
+    // В разборе тура сохраняем ВСЕ матчи конкретного выбранного тура
+    const playedMomentsPreview = snap.doneMatches.map((m) => ({
+      fixtureId: m.id,
+      compLabel: m.compLabel,
+      round: m.round,
+      pair: `${m.homeName} — ${m.awayName}`,
+      score: `${m.hg}:${m.ag}`,
+      keyMoments: m.keyMoments.slice(0, 4),
+      turningPoint: m.turningPoint,
+      motm: m.motm ? `${m.motm}${m.motmRating ? ` (${m.motmRating})` : ""}` : undefined,
+    }));
+
+    return {
+      id: episodeId,
+      episodeNumber,
+      dateStr,
+      dateLabelRu: ctx.ruDateStr(dateStr),
+      season: snap.season,
+      title: `«Ночной разбор» · ${roundTitle} (Выпуск №${episodeNumber})`,
+      subtitle: `${themeSpec.theme.dedicationTitle} · ${flatLines.length} реплик (${Math.floor(cursorSec / 60)} мин ${String(cursorSec % 60).padStart(2, "0")} сек)`,
+      theme: themeSpec.theme,
+      posterHeadline: themeSpec.posterHeadline,
+      posterPreviewText: themeSpec.posterPreviewText,
+      posterAgenda: themeSpec.posterAgenda,
+      posterPublishedAt,
+      scheduledStartLabel: "00:05 МСК",
+      createdAt: Date.now(),
+      airStartedAt,
+      durationSec: cursorSec,
+      replicaCount: flatLines.length,
+      avgSecPerReplica: Math.round((cursorSec / Math.max(1, flatLines.length)) * 10) / 10,
+      generatedBy,
+      focusedRound: snap.focusedRound,
+      upcomingRoundTitle: snap.upcomingRoundTitle,
+      hostId: host.id,
+      panelIds: experts.map((x) => x.id),
+      cast,
+      acts: actsMeta,
+      lines: flatLines,
+      predictions,
+      settledPrevSummary,
+      highlights,
+      todayMatchesPreview,
+      playedMomentsPreview,
+      snapshotMeta: {
+        doneMatchesCount: snap.doneMatches.length,
+        todayMatchesCount: snap.todayMatches.length,
+        upcomingMatchesCount: snap.upcomingMatches.length,
+        transfersCount: snap.transfers.length,
+        rplLeader: snap.rplLeaders[0]?.name,
+        fnlLeader: snap.fnlLeaders[0]?.name,
+        topScorer: snap.topScorers[0]?.name,
+        focusedRoundTitle: snap.focusedRound?.displayTitle,
+      },
+    };
+  }
+
+  function isTransientAiError(err: any): boolean {
+    if (!err || err.authInvalid || err.leaked || err.daily || err.quotaExhausted || err.noLLM || err.capped) return false;
+    const status = Number(err.status || 0);
+    if (status === 401 || status === 403 || status === 404) return false;
+    const msg = String(err.message || err || "").toLowerCase();
+    return (
+      status === 503 ||
+      status >= 500 ||
+      err.networkError === true ||
+      err.name === "AbortError" ||
+      msg.includes("high demand") ||
+      msg.includes("unavailable") ||
+      msg.includes("503") ||
+      msg.includes("overloaded") ||
+      msg.includes("timeout")
+    );
+  }
+
+  async function callMatchTvAi(sys: string, prompt: string, opts: any): Promise<any> {
+    let lastErr: any;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await ctx.llmJSON(sys, prompt, opts);
+      } catch (err: any) {
+        lastErr = err;
+        if (!isTransientAiError(err) || attempt >= 2) throw err;
+        await new Promise((r) => setTimeout(r, 1400 * (attempt + 1)));
+      }
+    }
+    throw lastErr;
+  }
+
+  function buildActPromptSpec(
+    actIndex: number,
+    host: MatchTvExpertProfile,
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    predictions: MatchTvExpertPrediction[],
+    settledPrev: MatchTvEpisode["settledPrevSummary"],
+    theme: MatchTvThemeSpec
+  ) {
+    const aDef = ACT_DEFS[actIndex];
+    const roundTitle = snap.focusedRound?.displayTitle || "сыгранного тура";
+    let contextObj: any;
+    if (actIndex === 0) {
+      contextObj = {
+        dateStr: snap.dateStr,
+        focusedTour: roundTitle,
+        playedMatchesInTourCount: snap.doneMatches.length,
+        upcomingTour: snap.upcomingRoundTitle,
+        theme: theme.dedicationTitle,
+        settledPrevPredictions: settledPrev.slice(0, 6),
+      };
+    } else if (actIndex === 1) {
+      contextObj = {
+        focusedTour: roundTitle,
+        isCompleteTour: snap.focusedRound?.isComplete ?? true,
+        playedRoundMatches: snap.doneMatches.map((m) => ({
+          fixtureId: m.id,
+          pair: `${m.homeName} — ${m.awayName}`,
+          score: `${m.hg}:${m.ag}`,
+          comp: m.compLabel,
+          round: m.round,
+          derby: m.derby,
+          scorers: m.scorers,
+          turningPoint: m.turningPoint,
+          motm: m.motm,
+          coachNote: m.coachNote,
+        })),
+        otherRecentMatches: snap.otherRecentMatches.slice(0, 2).map((m) => ({
+          pair: `${m.homeName} — ${m.awayName}`,
+          score: `${m.hg}:${m.ag}`,
+          comp: m.compLabel,
+          round: m.round,
+        })),
+      };
+    } else if (actIndex === 2) {
+      contextObj = {
+        focusedTour: roundTitle,
+        momentsToBreakDown: snap.doneMatches.map((m) => ({
+          fixtureId: m.id,
+          pair: `${m.homeName} — ${m.awayName}`,
+          score: `${m.hg}:${m.ag}`,
+          turningPoint: m.turningPoint,
+          keyMoments: m.keyMoments,
+          cards: m.cards,
+          savesCount: m.savesCount,
+          motm: m.motm,
+          motmRating: m.motmRating,
+        })),
+      };
+    } else if (actIndex === 3) {
+      contextObj = {
+        focusedTour: roundTitle,
+        rplTop: snap.rplLeaders,
+        rplBottom: snap.rplBottom,
+        fnlTop: snap.fnlLeaders,
+        topScorers: snap.topScorers,
+        fnlStars: snap.topFnlStars,
+      };
+    } else if (actIndex === 4) {
+      contextObj = {
+        transfers: snap.transfers,
+        foreignOffers: snap.foreignOffers,
+        nationalMainNext: snap.nationalMainNext,
+        nationalU21Next: snap.nationalU21Next,
+        ruleNote: "В ФНЛ зарубежные топ-клубы не заходят — только редкие скромные клубы и слабые лиги.",
+      };
+    } else if (actIndex === 5) {
+      contextObj = {
+        upcomingTour: snap.upcomingRoundTitle,
+        todayFixtures: (snap.todayMatches.length ? snap.todayMatches : snap.upcomingMatches).slice(0, 8).map((m) => ({
+          fixtureId: m.id,
+          pair: `${m.homeName} — ${m.awayName}`,
+          comp: m.compLabel,
+          round: m.round,
+          date: m.matchDate,
+          time: m.matchTime,
+          derby: m.derby,
+          weather: m.weather,
+        })),
+      };
+    } else {
+      contextObj = {
+        focusedTour: roundTitle,
+        upcomingTour: snap.upcomingRoundTitle,
+        expertScoreForecasts: predictions.map((p) => ({
+          id: p.id,
+          expertId: p.expertId,
+          expertName: p.expertName,
+          match: `${p.homeName} — ${p.awayName}`,
+          comp: p.compLabel,
+          predictedScore: p.predictedScore,
+          scenarioTitle: p.scenarioTitle,
+          scenarioText: p.scenarioText,
+        })),
+      };
+    }
+
+    const tourInstruction =
+      actIndex === 1
+        ? `Обязательно разбери КАЖДЫЙ сыгранный матч из playedRoundMatches конкретного тура «${roundTitle}» (все пары, счёта и сюжеты), указывая focusFixtureId.`
+        : actIndex === 2
+          ? `Разбери конкретные голевые моменты, спасения вратарей, карточки и VAR по разным матчам тура «${roundTitle}» из momentsToBreakDown.`
+          : actIndex === 6
+            ? `Обязательно обсуди КАЖДЫЙ прогноз из expertScoreForecasts (сценарий игры и предполагаемый точный счёт без коэффициентов и денег) с указанием predictionId, и заверши эфир (${host.id}).`
+            : `Ведущий (${host.id}) ведёт тему, эксперты спорят и опираются на конкретные факты из данных.`;
+
+    return { aDef, contextObj, tourInstruction };
+  }
+
+  async function generateActWithAi(
+    actIndex: number,
+    host: MatchTvExpertProfile,
+    experts: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    predictions: MatchTvExpertPrediction[],
+    settledPrev: MatchTvEpisode["settledPrevSummary"],
+    theme: MatchTvThemeSpec
+  ): Promise<any[]> {
+    const { aDef, contextObj, tourInstruction } = buildActPromptSpec(actIndex, host, snap, predictions, settledPrev, theme);
+    const castProfiles = [host, ...experts]
+      .map((p) => `- ${p.id} (${p.name}, ${p.badge}): ${p.specialty}. Характер прогнозов: ${p.forecastStyle}`)
+      .join("\n");
+
+    const sys = `Ты — сценарист ночной футбольной программы «Ночной разбор» на российском телеканале «Матч ТВ» (афиша в 00:01 МСК, старт программы в 00:05 МСК).
+Пиши живым разговорным русским языком, как настоящие российские футбольные эксперты в телестудии: глубокий тактический разбор, споры по именам, конкретные минуты и факты, уважение к переданным данным.
+СТРОГО ЗАПРЕЩЕНО упоминать букмекерские коэффициенты, деньги, суммы ставок в рублях или кэфы — речь только о футболе, сценариях развития игры и предположениях точного счёта! Отвечай строго в JSON.`;
+
+    const prompt = `Напиши сценарий Блока ${actIndex + 1}/7: «${aDef.title}» (${aDef.subtitle}).
+Участники в студии (используй ТОЛЬКО их speakerId):
+${castProfiles}
+
+Данные реального тура и сезона:
+${JSON.stringify(contextObj)}
+
+Требования:
+- Верни JSON-объект { "lines": [ { "speakerId": "...", "text": "...", "topicTag": "...", "focusFixtureId": "...", "predictionId": "..." } ] }.
+- Ровно 17–20 содержательных реплик в этом блоке (каждая 14–28 слов, живые диалоги и споры экспертов друг с другом по именам).
+- ${tourInstruction}`;
+
+    const validIds = new Set([host.id, ...experts.map((e) => e.id)]);
+    const mapLines = (lines: any[]) =>
+      lines
+        .filter((l: any) => l && typeof l.text === "string" && l.text.trim().length > 8)
+        .map((l: any, idx: number) => ({
+          speakerId: validIds.has(String(l.speakerId)) ? String(l.speakerId) : idx === 0 ? host.id : experts[idx % experts.length].id,
+          text: String(l.text).trim(),
+          topicTag: String(l.topicTag || aDef.title).slice(0, 60),
+          focusFixtureId: l.focusFixtureId ? String(l.focusFixtureId) : undefined,
+          predictionId: l.predictionId ? String(l.predictionId) : undefined,
+        }));
+
+    const parsed = await callMatchTvAi(sys, prompt, {
+      json: true,
+      task: `matchtv_show_act_${actIndex + 1}`,
+      max: 5500,
+    });
+    const rawLines = Array.isArray(parsed?.lines) ? parsed.lines : Array.isArray(parsed) ? parsed : [];
+    const mapped = mapLines(rawLines);
+    if (mapped.length >= 10) return mapped;
+
+    const retryPrompt = `${prompt}\n\nВНИМАНИЕ: в прошлый раз вернулось мало реплик (${mapped.length}). Обязательно верни не менее 17 содержательных реплик в массиве lines.`;
+    const parsedRetry = await callMatchTvAi(sys, retryPrompt, {
+      json: true,
+      task: `matchtv_show_act_${actIndex + 1}_retry`,
+      max: 5500,
+    });
+    const retryLines = mapLines(Array.isArray(parsedRetry?.lines) ? parsedRetry.lines : Array.isArray(parsedRetry) ? parsedRetry : []);
+    return retryLines.length >= mapped.length ? retryLines : mapped;
+  }
+
+  async function generateActsBatchWithAi(
+    actIndices: number[],
+    host: MatchTvExpertProfile,
+    experts: MatchTvExpertProfile[],
+    snap: ReturnType<typeof collectStudioSnapshot>,
+    predictions: MatchTvExpertPrediction[],
+    settledPrev: MatchTvEpisode["settledPrevSummary"],
+    theme: MatchTvThemeSpec
+  ): Promise<Record<number, any[]>> {
+    if (actIndices.length === 1) {
+      const idx = actIndices[0];
+      return { [idx]: await generateActWithAi(idx, host, experts, snap, predictions, settledPrev, theme) };
+    }
+
+    const castProfiles = [host, ...experts]
+      .map((p) => `- ${p.id} (${p.name}, ${p.badge}): ${p.specialty}. Характер прогнозов: ${p.forecastStyle}`)
+      .join("\n");
+
+    const specs = actIndices.map((idx) => ({
+      idx,
+      key: `act_${idx + 1}`,
+      ...buildActPromptSpec(idx, host, snap, predictions, settledPrev, theme),
+    }));
+
+    const sys = `Ты — сценарист ночной футбольной программы «Ночной разбор» на российском телеканале «Матч ТВ» (афиша в 00:01 МСК, старт программы в 00:05 МСК).
+Пиши живым разговорным русским языком, как настоящие российские футбольные эксперты в телестудии: глубокий тактический разбор, споры по именам, конкретные минуты и факты, уважение к переданным данным.
+СТРОГО ЗАПРЕЩЕНО упоминать букмекерские коэффициенты, деньги, суммы ставок в рублях или кэфы — речь только о футболе, сценариях развития игры и предположениях точного счёта! Отвечай строго в JSON.`;
+
+    const prompt = `Напиши сценарий сразу для двух блоков программы в одном JSON-ответе.
+Участники в студии (используй ТОЛЬКО их speakerId):
+${castProfiles}
+
+${specs
+  .map(
+    (s) => `=== БЛОК "${s.key}" (${s.idx + 1}/7): «${s.aDef.title}» ===
+Задача блока: ${s.aDef.subtitle}
+Особое требование: ${s.tourInstruction}
+Данные блока:
+${JSON.stringify(s.contextObj)}`
+  )
+  .join("\n\n")}
+
+Требования к формату ответа:
+- Верни строго JSON-объект вида:
+{
+  ${specs.map((s) => `"${s.key}": [ { "speakerId": "...", "text": "...", "topicTag": "...", "focusFixtureId": "...", "predictionId": "..." } ]`).join(",\n  ")}
+}
+- В КАЖДОМ массиве (${specs.map((s) => s.key).join(" и ")}) должно быть 17–20 содержательных реплик (каждая 14–28 слов, живые диалоги и споры экспертов друг с другом по именам).`;
+
+    const validIds = new Set([host.id, ...experts.map((e) => e.id)]);
+    const mapLines = (actIdx: number, lines: any[]) => {
+      const title = ACT_DEFS[actIdx].title;
+      return (Array.isArray(lines) ? lines : [])
+        .filter((l: any) => l && typeof l.text === "string" && l.text.trim().length > 8)
+        .map((l: any, i: number) => ({
+          speakerId: validIds.has(String(l.speakerId)) ? String(l.speakerId) : i === 0 ? host.id : experts[i % experts.length].id,
+          text: String(l.text).trim(),
+          topicTag: String(l.topicTag || title).slice(0, 60),
+          focusFixtureId: l.focusFixtureId ? String(l.focusFixtureId) : undefined,
+          predictionId: l.predictionId ? String(l.predictionId) : undefined,
+        }));
+    };
+
+    const parsed = await callMatchTvAi(sys, prompt, {
+      json: true,
+      task: `matchtv_show_acts_${actIndices.map((x) => x + 1).join("_")}`,
+      max: 9000,
+    });
+
+    const result: Record<number, any[]> = {};
+    for (const s of specs) {
+      const candidate = parsed?.[s.key] || parsed?.[String(s.idx)] || parsed?.[String(s.idx + 1)];
+      let mapped = mapLines(s.idx, candidate);
+      if (mapped.length < 10) {
+        mapped = await generateActWithAi(s.idx, host, experts, snap, predictions, settledPrev, theme);
+      }
+      result[s.idx] = mapped;
+    }
+    return result;
+  }
+
+  /**
+   * Рисует премиальную АФИШУ ПРОГРАММЫ «НОЧНОЙ РАЗБОР» (строго БЕЗ спойлеров!).
+   */
+  async function renderShowPosterPng(episode: MatchTvEpisode): Promise<Buffer | undefined> {
+    if (!ctx.renderSvgToPngBuffer) return undefined;
+    const th = episode.theme;
+    const min = Math.floor(episode.durationSec / 60);
+    const sec = episode.durationSec % 60;
+    const roundTitle = episode.focusedRound?.displayTitle || "Минувший тур";
+    const matchPairs = (episode.focusedRound?.matchPairs || []).slice(0, 4);
+    const extraPairsCount = Math.max(0, (episode.focusedRound?.matchPairs?.length || 0) - matchPairs.length);
+    const agenda = (episode.posterAgenda && episode.posterAgenda.length
+      ? episode.posterAgenda
+      : episode.acts.slice(0, 5).map((a, i) => `0${i + 1}. ${a.title}`)
+    ).slice(0, 5);
+
+    const motifShift = (episode.episodeNumber * 73) % 240;
+
+    // 6 карточек состава студии в одну линию
+    const castChips = episode.cast.map((c, idx) => {
+      const x = 64 + idx * 180;
+      const roleShort = c.isHost ? "Ведущий" : c.badge;
+      return `
+        <rect x="${x}" y="264" width="170" height="46" rx="9" fill="rgba(15,23,42,0.86)" stroke="${c.accent}" stroke-width="1.5"/>
+        <circle cx="${x + 22}" cy="287" r="13" fill="${c.accent}"/>
+        <text x="${x + 22}" y="291" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="Liberation Sans">${ctx.esc(c.initials)}</text>
+        <text x="${x + 42}" y="284" fill="#f8fafc" font-size="13.5" font-weight="700" font-family="Liberation Sans">${ctx.esc(clampText(c.shortName, 14))}</text>
+        <text x="${x + 42}" y="300" fill="#94a3b8" font-size="10.5" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(roleShort, 16))}</text>
+      `;
+    }).join("");
+
+    // Левая колонка афиши: МАТЧИ ТУРА В РАЗБОРЕ (СТРОГО БЕЗ СЧЁТА И СПОЙЛЕРОВ!)
+    const matchAnnouncementCards = matchPairs.map((m, i) => {
+      const y = 374 + i * 44;
+      const pairLabel = clampText(`${m.homeName} — ${m.awayName}`, 34);
+      const badgeText = m.derby ? "ДЕРБИ ТУРА" : "В РАЗБОРЕ";
+      const badgeColor = m.derby ? th.accentSecondary : "#94a3b8";
+      return `
+        <rect x="64" y="${y}" width="516" height="38" rx="8" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)"/>
+        <text x="80" y="${y + 24}" fill="#f8fafc" font-size="14.5" font-weight="700" font-family="Liberation Sans">${ctx.esc(pairLabel)}</text>
+        <text x="564" y="${y + 24}" text-anchor="end" fill="${badgeColor}" font-size="11" font-weight="800" font-family="JetBrains Mono">${badgeText}</text>
+      `;
+    }).join("");
+
+    const extraPairsNote = extraPairsCount > 0
+      ? `<text x="64" y="562" fill="#94a3b8" font-size="12" font-weight="600" font-family="Liberation Sans">+ ещё ${extraPairsCount} матч(а) этого тура в полном разборе эфира</text>`
+      : "";
+
+    // Правая колонка афиши: ПРОГРАММА ВЫПУСКА (без спойлеров)
+    const agendaRows = agenda.map((item, i) => {
+      const y = 374 + i * 37;
+      const cleanItem = clampText(stripPosterSpoilers(item), 54);
+      return `
+        <rect x="612" y="${y}" width="524" height="31" rx="7" fill="rgba(255,255,255,0.045)" stroke="rgba(255,255,255,0.10)"/>
+        <text x="628" y="${y + 20}" fill="#e2e8f0" font-size="13" font-weight="600" font-family="Liberation Sans">${ctx.esc(cleanItem)}</text>
+      `;
+    }).join("");
+
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${th.bgStart}"/>
+      <stop offset="55%" stop-color="${th.bgMid}"/>
+      <stop offset="100%" stop-color="${th.bgEnd}"/>
+    </linearGradient>
+    <linearGradient id="accentBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="${th.accentPrimary}"/>
+      <stop offset="100%" stop-color="${th.accentSecondary}"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <circle cx="${970 + (motifShift % 110)}" cy="110" r="260" fill="${th.accentPrimary}" opacity="0.14"/>
+  <circle cx="${150 + (motifShift % 90)}" cy="590" r="240" fill="${th.accentSecondary}" opacity="0.10"/>
+  <rect x="0" y="0" width="1200" height="6" fill="url(#accentBar)"/>
+
+  <rect x="64" y="34" width="250" height="36" rx="7" fill="${th.badgeBg}"/>
+  <text x="189" y="57" text-anchor="middle" fill="#ffffff" font-size="14.5" font-weight="800" font-family="Liberation Sans">МАТЧ ТВ · АФИША ПРОГРАММЫ</text>
+
+  <rect x="328" y="34" width="234" height="36" rx="7" fill="rgba(255,255,255,0.09)" stroke="${th.accentSecondary}" stroke-width="1.4"/>
+  <text x="445" y="57" text-anchor="middle" fill="#fde047" font-size="14" font-weight="800" font-family="Liberation Sans">В ЭФИРЕ: 00:05 МСК</text>
+
+  <text x="1136" y="57" text-anchor="end" fill="#e2e8f0" font-size="16" font-weight="700" font-family="Liberation Sans">ВЫПУСК №${episode.episodeNumber} · ${ctx.esc(episode.dateLabelRu)}</text>
+
+  <text x="64" y="102" fill="${th.accentSecondary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.tagline), 72))}</text>
+  <text x="64" y="150" fill="#ffffff" font-size="42" font-weight="800" font-family="Liberation Sans">НОЧНОЙ РАЗБОР</text>
+
+  <rect x="64" y="166" width="1072" height="1" fill="rgba(255,255,255,0.14)"/>
+  <text x="64" y="196" fill="#fde047" font-size="20" font-weight="800" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationTitle), 68))}</text>
+  <text x="64" y="224" fill="#cbd5e1" font-size="15" font-weight="500" font-family="Liberation Sans">${ctx.esc(clampText(stripPosterSpoilers(th.dedicationSubtitle), 92))}</text>
+  <text x="64" y="248" fill="#94a3b8" font-size="13" font-weight="700" font-family="Liberation Sans">В СТУДИИ СЕГОДНЯ · ${ctx.esc(roundTitle.toUpperCase())}</text>
+
+  ${castChips}
+
+  <text x="64" y="354" fill="${th.accentSecondary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">МАТЧИ ТУРА В РАЗБОРЕ (${episode.focusedRound?.playedCount || matchPairs.length})</text>
+  ${matchAnnouncementCards || `<rect x="64" y="374" width="516" height="44" rx="8" fill="rgba(255,255,255,0.05)"/><text x="80" y="401" fill="#cbd5e1" font-size="14" font-family="Liberation Sans">Большой тактический разбор тура, голов и спорных эпизодов</text>`}
+  ${extraPairsNote}
+
+  <text x="612" y="354" fill="${th.accentPrimary}" font-size="13.5" font-weight="800" font-family="Liberation Sans">В ПРОГРАММЕ ВЫПУСКА · 7 БЛОКОВ</text>
+  ${agendaRows}
+
+  <rect x="64" y="582" width="1072" height="54" rx="11" fill="rgba(15,23,42,0.88)" stroke="rgba(255,255,255,0.16)"/>
+  <text x="86" y="615" fill="#ffffff" font-size="16" font-weight="700" font-family="Liberation Sans">СМОТРИТЕ В 00:05 МСК · ${min} МИН ${String(sec).padStart(2, "0")} СЕК · ${episode.replicaCount} РЕПЛИК · ПОЛНЫЙ РАЗБОР ТУРА БЕЗ СПОЙЛЕРОВ</text>
+</svg>`;
+
+    return await ctx.renderSvgToPngBuffer(svg, 1800);
+  }
+
+  function buildPosterPreviewTelegramHtml(episode: MatchTvEpisode): string {
+    const min = Math.floor(episode.durationSec / 60);
+    const sec = episode.durationSec % 60;
+    const roundTitle = episode.focusedRound?.displayTitle || "сыгранного тура";
+    const lines: string[] = [
+      `🎬 <b>АФИША ПРОГРАММЫ «МАТЧ ТВ» · 00:01 МСК (Выпуск №${episode.episodeNumber})</b>`,
+      `📺 <b>«Ночной разбор»: ${ctx.esc(stripPosterSpoilers(episode.theme.dedicationTitle))}</b>`,
+      `<i>${ctx.esc(stripPosterSpoilers(episode.theme.dedicationSubtitle))}</i>`,
+      "",
+      `🏆 <b>Тур в разборе:</b> ${ctx.esc(roundTitle)} (${episode.focusedRound?.playedCount || 0} матчей)`,
+      `⏰ <b>Старт эфира: в 00:05 МСК</b> (${episode.replicaCount} реплик · ${min} мин ${String(sec).padStart(2, "0")} сек · 7 блоков)`,
+      `🎙 <b>В студии:</b> ${ctx.esc(episode.cast.map((c) => c.name).join(", "))}`,
+      "",
+      `📌 <b>В программе выпуска (без спойлеров):</b>`,
+    ];
+    for (const ag of (episode.posterAgenda || []).slice(0, 5)) {
+      lines.push(`• ${ctx.esc(stripPosterSpoilers(ag))}`);
+    }
+    if (episode.focusedRound?.matchPairs?.length) {
+      lines.push("", `⚽ <b>Пары тура в разборе:</b>`);
+      for (const mp of episode.focusedRound.matchPairs.slice(0, 6)) {
+        lines.push(`• ${ctx.esc(mp.homeName)} — ${ctx.esc(mp.awayName)}`);
+      }
+    }
+    if (episode.todayMatchesPreview.length) {
+      lines.push("", `📅 <b>Анонс ближайших игр (${ctx.esc(episode.upcomingRoundTitle || "следующий тур")}):</b>`);
+      for (const m of episode.todayMatchesPreview.slice(0, 4)) {
+        lines.push(`• ${ctx.esc(m.pair)} (${ctx.esc(m.compLabel)} · ${ctx.esc(m.time)})`);
+      }
+    }
+    const siteUrl = String(ctx.getDb()?.settings?.siteUrl || "").trim().replace(/\/+$/, "");
+    if (siteUrl) {
+      lines.push("", `📺 Прямая студия откроется в 00:05 МСК: ${ctx.esc(siteUrl)}/#/tv`);
+    }
+    return lines.join("\n").trim();
+  }
+
+  function buildActTelegramHtml(episode: MatchTvEpisode, actIndex: number): string {
+    const act = episode.acts[actIndex];
+    const lines = episode.lines.filter((l) => l.actIndex === actIndex);
+    const out: string[] = [
+      `📺 <b>МАТЧ ТВ · «НОЧНОЙ РАЗБОР» (Выпуск №${episode.episodeNumber})</b>`,
+      `🎬 <b>Блок ${actIndex + 1}/7: ${ctx.esc(act?.title || "")}</b>`,
+      "",
+    ];
+    const step = lines.length > 12 ? 2 : 1;
+    for (let i = 0; i < lines.length; i += step) {
+      const ln = lines[i];
+      out.push(`🎙 <b>${ctx.esc(ln.speakerName)}:</b> «${ctx.esc(ln.text)}»`);
+    }
+    if (actIndex === 6 && episode.predictions.length) {
+      out.push("", `🔮 <b>Предположения и прогнозы счёта на тур:</b>`);
+      for (const p of episode.predictions) {
+        out.push(`• <b>${ctx.esc(p.expertName)}:</b> ${ctx.esc(p.homeName)} — ${ctx.esc(p.awayName)} → <b>${ctx.esc(p.predictedScore)}</b> (${ctx.esc(p.scenarioTitle)})`);
+      }
+    }
+    const siteUrl = String(ctx.getDb()?.settings?.siteUrl || "").trim().replace(/\/+$/, "");
+    if (siteUrl) {
+      out.push("", `🔴 Полная стенограмма (${episode.replicaCount} реплик): ${ctx.esc(siteUrl)}/#/tv`);
+    }
+    return out.join("\n").trim();
+  }
+
+  async function deliverPoster0001ToTelegram(episode: MatchTvEpisode) {
+    if (process.env.NODE_ENV === "test") return;
+    if (ctx.isTelegramNightlyShowEnabled && !ctx.isTelegramNightlyShowEnabled()) return;
+    if (!ctx.deliverShowToTelegram) return;
+
+    const poster = await renderShowPosterPng(episode).catch(() => undefined);
+    const html = buildPosterPreviewTelegramHtml(episode);
+    await ctx.deliverShowToTelegram({
+      episode,
+      posterBuffer: poster,
+      kind: "nightly_show_poster_0001",
+      textHtml: html,
+      captionHtml: `🎬 <b>АФИША ПРОГРАММЫ «МАТЧ ТВ» · 00:01 МСК</b> — «Ночной разбор» №${episode.episodeNumber} (${ctx.esc(episode.focusedRound?.displayTitle || "Разбор тура")})\n⏰ Старт эфира в <b>00:05 МСК</b> · ${episode.replicaCount} реплик`,
+    });
+  }
+
+  function scheduleTelegramPacedBroadcast0005(episode: MatchTvEpisode) {
+    if (process.env.NODE_ENV === "test") return;
+    if (ctx.isTelegramNightlyShowEnabled && !ctx.isTelegramNightlyShowEnabled()) return;
+    if (!ctx.deliverShowToTelegram) return;
+
+    for (const t of activeTelegramTimers) clearTimeout(t);
+    activeTelegramTimers = [];
+
+    const startMsg = [
+      `🔴 <b>В ЭФИРЕ «МАТЧ ТВ» · 00:05 МСК — СТАРТ ПРОГРАММЫ!</b>`,
+      `📺 <b>${ctx.esc(episode.title)}</b>`,
+      `✨ ${ctx.esc(episode.theme.dedicationTitle)}`,
+      `⏱ Длительность: <b>${Math.floor(episode.durationSec / 60)} мин ${String(episode.durationSec % 60).padStart(2, "0")} сек</b> · <b>${episode.replicaCount} реплик</b> в 7 блоках`,
+    ].join("\n");
+
+    void ctx.deliverShowToTelegram({
+      episode,
+      kind: "nightly_show_start_0005",
+      textHtml: startMsg,
+    });
+
+    for (let aIdx = 0; aIdx < episode.acts.length; aIdx++) {
+      const act = episode.acts[aIdx];
+      const delayMs = aIdx === 0 ? 10_000 : Math.max(25_000, Math.round(act.startSec * 1000));
+      const timer = setTimeout(() => {
+        if (ctx.isTelegramNightlyShowEnabled && !ctx.isTelegramNightlyShowEnabled()) return;
+        const html = buildActTelegramHtml(episode, aIdx);
+        void ctx.deliverShowToTelegram?.({
+          episode,
+          actIndex: aIdx,
+          kind: `nightly_show_act_${aIdx + 1}`,
+          textHtml: html,
+        });
+      }, delayMs);
+      timer.unref?.();
+      activeTelegramTimers.push(timer);
+    }
+  }
+
+  async function generateEpisode(opts?: {
+    dateStr?: string;
+    roundKey?: string;
+    force?: boolean;
+    useAi?: boolean;
+    requireAi?: boolean;
+    airLive?: boolean;
+    publishPosterTelegram?: boolean;
+    publishShowTelegram?: boolean;
+  }): Promise<MatchTvEpisode> {
+    if (generationInflight && !opts?.force) return generationInflight;
+
+    const task = (async () => {
+      const store = ensureStore();
+      const dateStr = opts?.dateStr && /^\d{4}-\d{2}-\d{2}$/.test(opts.dateStr)
+        ? opts.dateStr
+        : ctx.nowMskParts().dateStr;
+
+      if (!opts?.force) {
+        const existing = store.episodes.find(
+          (ep) => ep.dateStr === dateStr && (!opts?.roundKey || ep.focusedRound?.roundKey === opts.roundKey)
+        );
+        if (existing) return existing;
+      }
+
+      const settledPrevSummary = settlePendingPredictions();
+      const snap = collectStudioSnapshot(dateStr, opts?.roundKey);
+      const episodeNumber = (store.episodes[0]?.episodeNumber || 0) + 1;
+      const episodeId = `mtv_${dateStr.replace(/-/g, "")}_${episodeNumber}`;
+      const { host, experts, cast } = buildDailyPanelCast(dateStr + (opts?.roundKey ? `::${opts.roundKey}` : "") + (opts?.force ? `::${Date.now()}` : ""));
+      const baseThemeSpec = pickPaletteAndFallbackTheme(dateStr, episodeNumber, snap);
+
+      const wantAi = opts?.useAi !== false;
+      const hasKeys = ctx.hasLlmKeys();
+      if (opts?.requireAi && wantAi && !hasKeys) {
+        throw new Error("Не найден GEMINI_API_KEY. Добавьте рабочий ключ в Settings > Secrets или в настройках ИИ, чтобы сгенерировать выпуск.");
+      }
+
+      const useAi = wantAi && hasKeys;
+      let themeSpec = baseThemeSpec;
+      let predictions: MatchTvExpertPrediction[] = [];
+      let aiActsCount = 0;
+      const actsRawLines: any[][] = [];
+
+      if (useAi) {
+        try {
+          await ctx.runWithAiCtx(24, async () => {
+            const blueprint = await generateShowBlueprintWithAi(
+              episodeId,
+              episodeNumber,
+              dateStr,
+              host,
+              experts,
+              snap,
+              baseThemeSpec
+            );
+            themeSpec = blueprint.themeSpec;
+            predictions = blueprint.predictions;
+
+            const batches = [[0, 1], [2, 3], [4, 5], [6]];
+            for (const batch of batches) {
+              const batchRes = await generateActsBatchWithAi(
+                batch,
+                host,
+                experts,
+                snap,
+                predictions,
+                settledPrevSummary,
+                themeSpec.theme
+              );
+              for (const aIdx of batch) {
+                const aiRes = batchRes[aIdx];
+                if (aiRes && aiRes.length >= 8) {
+                  actsRawLines[aIdx] = aiRes;
+                  aiActsCount++;
+                } else if (opts?.requireAi) {
+                  throw new Error(`ИИ вернул слишком короткий сценарий для блока ${aIdx + 1}/7`);
+                } else {
+                  actsRawLines[aIdx] = buildDeterministicActLines(aIdx, host, experts, snap, predictions, settledPrevSummary, themeSpec.theme);
+                }
+              }
+            }
+          });
+        } catch (err: any) {
+          if (opts?.requireAi) {
+            throw err;
+          }
+          if (!predictions.length) {
+            predictions = buildDeterministicPredictions(episodeId, dateStr, experts, snap);
+          }
+          for (let aIdx = 0; aIdx < 7; aIdx++) {
+            if (!actsRawLines[aIdx] || !actsRawLines[aIdx].length) {
+              actsRawLines[aIdx] = buildDeterministicActLines(aIdx, host, experts, snap, predictions, settledPrevSummary, themeSpec.theme);
+            }
+          }
+        }
+      } else {
+        predictions = buildDeterministicPredictions(episodeId, dateStr, experts, snap);
+        for (let aIdx = 0; aIdx < 7; aIdx++) {
+          actsRawLines[aIdx] = buildDeterministicActLines(aIdx, host, experts, snap, predictions, settledPrevSummary, themeSpec.theme);
+        }
+      }
+
+      const generatedBy: MatchTvEpisode["generatedBy"] =
+        aiActsCount === 7 ? "ai" : aiActsCount > 0 ? "hybrid" : "engine";
+
+      const airStartedAt = opts?.airLive ? Date.now() : 0;
+      const posterPublishedAt = Date.now();
+      const episode = calibrateAndAssembleShow(
+        actsRawLines,
+        host,
+        experts,
+        cast,
+        snap,
+        predictions,
+        settledPrevSummary,
+        themeSpec,
+        generatedBy,
+        episodeId,
+        episodeNumber,
+        dateStr,
+        airStartedAt,
+        posterPublishedAt
+      );
+
+      store.episodes = [
+        episode,
+        ...store.episodes.filter((x) => x.id !== episode.id && !(x.dateStr === dateStr && x.focusedRound?.roundKey === episode.focusedRound?.roundKey)),
+      ].slice(0, 20);
+      rebuildExpertStats();
+      ctx.save();
+
+      if (opts?.publishPosterTelegram) {
+        await deliverPoster0001ToTelegram(episode);
+      }
+      if (opts?.publishShowTelegram && airStartedAt > 0) {
+        scheduleTelegramPacedBroadcast0005(episode);
+      }
+
+      return episode;
+    })();
+
+    generationInflight = task;
+    try {
+      return await task;
+    } finally {
+      if (generationInflight === task) generationInflight = null;
+    }
+  }
+
+  /**
+   * Двухэтапное расписание:
+   * - В 00:01 МСК: генерируется уникальный выпуск (через ИИ при наличии ключа) и выходит АФИША ПРОГРАММЫ без спойлеров, программа ждёт 00:05.
+   * - В 00:05 МСК: запускается сама 10–15 минутная программа (115–150 реплик) в эфир на сайте и в Telegram Матч ТВ.
+   */
+  async function runDailyMidnightSequence(dateStr?: string, force = false): Promise<{ ok: boolean; stage: "poster_0001" | "show_0005" | "idle"; episode?: MatchTvEpisode }> {
+    const msk = ctx.nowMskParts();
+    const targetDate = dateStr || msk.dateStr;
+    const store = ensureStore();
+
+    const after0001 = msk.hour > 0 || msk.minute >= 1;
+    const after0005 = msk.hour > 0 || msk.minute >= 5;
+    if (!force && !after0001) return { ok: true, stage: "idle" };
+
+    let ep = store.episodes.find((e) => e.dateStr === targetDate);
+    if (force || store.lastPosterDate !== targetDate || !ep) {
+      ep = await generateEpisode({
+        dateStr: targetDate,
+        force,
+        useAi: true,
+        requireAi: false,
+        airLive: false,
+        publishPosterTelegram: true,
+        publishShowTelegram: false,
+      });
+      store.lastPosterDate = targetDate;
+      ctx.save();
+      if (!force && !after0005) {
+        return { ok: true, stage: "poster_0001", episode: ep };
+      }
+    }
+
+    if ((force || after0005) && ep && (force || store.lastShowAirDate !== targetDate || !ep.airStartedAt)) {
+      store.lastShowAirDate = targetDate;
+      ep.airStartedAt = Date.now();
+      ctx.save();
+      scheduleTelegramPacedBroadcast0005(ep);
+      return { ok: true, stage: "show_0005", episode: ep };
+    }
+
+    return { ok: true, stage: "idle", episode: ep };
+  }
+
+  function getLiveStateSummary() {
+    const store = ensureStore();
+    const latest = store.episodes[0] || null;
+    if (!latest) return { active: false, posterPending: false, hasEpisode: false };
+
+    const now = Date.now();
+    const started = Number(latest.airStartedAt || 0);
+    const posterPending = started === 0;
+    const elapsedSec = started > 0 ? Math.max(0, Math.floor((now - started) / 1000)) : latest.durationSec;
+    const isLive = started > 0 && elapsedSec < latest.durationSec;
+    const curLine = isLive
+      ? latest.lines.find((l) => elapsedSec >= l.startSec && elapsedSec < l.endSec) || latest.lines[latest.lines.length - 1]
+      : null;
+
+    return {
+      active: isLive,
+      posterPending,
+      hasEpisode: true,
+      episodeId: latest.id,
+      episodeNumber: latest.episodeNumber,
+      title: latest.title,
+      dedicationTitle: latest.theme?.dedicationTitle || "",
+      focusedRoundTitle: latest.focusedRound?.displayTitle || "",
+      generatedBy: latest.generatedBy,
+      dateStr: latest.dateStr,
+      dateLabelRu: latest.dateLabelRu,
+      airStartedAt: latest.airStartedAt,
+      durationSec: latest.durationSec,
+      replicaCount: latest.replicaCount,
+      elapsedSec: isLive ? elapsedSec : latest.durationSec,
+      currentSpeaker: curLine?.speakerName || null,
+      currentActTitle: curLine?.actTitle || null,
+      predictionsCount: latest.predictions?.length || 0,
+    };
+  }
+
+  async function buildTelegramPreviewPackage(dateStr?: string) {
+    const store = ensureStore();
+    const targetDate = dateStr || ctx.nowMskParts().dateStr;
+    let ep = store.episodes.find((e) => e.dateStr === targetDate) || store.episodes[0];
+    if (!ep) {
+      ep = await generateEpisode({
+        dateStr: targetDate,
+        useAi: ctx.hasLlmKeys(),
+        requireAi: false,
+        airLive: false,
+      });
+    }
+    const photoBuffer = (await renderShowPosterPng(ep).catch(() => undefined)) || Buffer.alloc(0);
+    const html = buildPosterPreviewTelegramHtml(ep);
+    return {
+      title: `Афиша 00:01 · ${ep.title}`,
+      subtitle: `${ep.theme.dedicationTitle} · старт в 00:05 МСК (${ep.replicaCount} реплик)`,
+      text: html,
+      caption: `🎬 <b>АФИША ПРОГРАММЫ «МАТЧ ТВ» · 00:01 МСК</b> — «Ночной разбор» №${ep.episodeNumber} · Старт программы в 00:05 МСК`,
+      photoBuffer,
+      episode: ep,
+    };
+  }
+
+  function nextTimesCountdown(): { nextPosterSec: number; nextShowSec: number } {
+    const now = new Date();
+    const mskNow = new Date(now.getTime() + 3 * 3600_000);
+    const next0001 = new Date(mskNow);
+    next0001.setUTCHours(0, 1, 0, 0);
+    if (next0001.getTime() <= mskNow.getTime()) next0001.setUTCDate(next0001.getUTCDate() + 1);
+
+    const next0005 = new Date(mskNow);
+    next0005.setUTCHours(0, 5, 0, 0);
+    if (next0005.getTime() <= mskNow.getTime()) next0005.setUTCDate(next0005.getUTCDate() + 1);
+
+    return {
+      nextPosterSec: Math.max(0, Math.round((next0001.getTime() - mskNow.getTime()) / 1000)),
+      nextShowSec: Math.max(0, Math.round((next0005.getTime() - mskNow.getTime()) / 1000)),
+    };
+  }
+
+  function getAvailablePlayedRoundsPayload() {
+    return listPlayedRounds().slice(0, 25).map((r) => ({
+      roundKey: r.roundKey,
+      comp: r.comp,
+      compLabel: r.compLabel,
+      roundLabel: r.roundLabel,
+      displayTitle: r.displayTitle,
+      playedCount: r.playedCount,
+      totalInRound: r.totalInRound,
+      isComplete: r.isComplete,
+      latestDate: r.latestDate,
+      matchPairs: r.matchPairs,
+    }));
+  }
+
+  function registerRoutes(app: Express) {
+    app.get("/api/tv/current", (_req: Request, res: Response) => {
+      settlePendingPredictions();
+      const store = ensureStore();
+      const latest = store.episodes[0] || null;
+      const archiveMeta = store.episodes.map((ep) => ({
+        id: ep.id,
+        episodeNumber: ep.episodeNumber,
+        dateStr: ep.dateStr,
+        dateLabelRu: ep.dateLabelRu,
+        title: ep.title,
+        dedicationTitle: ep.theme?.dedicationTitle || "",
+        focusedRoundTitle: ep.focusedRound?.displayTitle || ep.snapshotMeta?.focusedRoundTitle || "",
+        durationSec: ep.durationSec,
+        replicaCount: ep.replicaCount,
+        avgSecPerReplica: ep.avgSecPerReplica,
+        predictionsCount: ep.predictions?.length || 0,
+        generatedBy: ep.generatedBy,
+        airStartedAt: ep.airStartedAt,
+      }));
+      const leaderboard = Object.values(store.expertStats || {}).sort(
+        (a: any, b: any) => b.points - a.points || b.exactHits - a.exactHits || b.accuracyPct - a.accuracyPct
+      );
+      const cds = nextTimesCountdown();
+      res.json({
+        ok: 1,
+        serverNow: Date.now(),
+        mskNow: ctx.nowMskParts(),
+        nextPosterInSec: cds.nextPosterSec,
+        nextShowInSec: cds.nextShowSec,
+        hasAiKey: ctx.hasLlmKeys(),
+        liveState: getLiveStateSummary(),
+        episode: latest,
+        availablePlayedRounds: getAvailablePlayedRoundsPayload(),
+        archiveMeta,
+        expertLeaderboard: leaderboard,
+        expertsCatalog: MATCHTV_EXPERTS,
+      });
+    });
+
+    app.get("/api/tv/poster/:id.png", async (req: Request, res: Response) => {
+      const store = ensureStore();
+      const ep = store.episodes.find((x) => x.id === req.params.id) || store.episodes[0];
+      if (!ep) return res.status(404).send("Not found");
+      const buf = await renderShowPosterPng(ep).catch(() => undefined);
+      if (!buf || !buf.length) return res.status(404).send("Poster unavailable");
+      res.setHeader("Content-Type", "image/png");
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.send(buf);
+    });
+
+    app.get("/api/tv/episodes/:id", (req: Request, res: Response) => {
+      settlePendingPredictions();
+      const store = ensureStore();
+      const ep = store.episodes.find((x) => x.id === req.params.id);
+      if (!ep) return ctx.fail(res, "Выпуск телепрограммы не найден", 404);
+      res.json({ ok: 1, serverNow: Date.now(), episode: ep });
+    });
+
+    app.post("/api/admin/tv/generate", ctx.admin, async (req: Request, res: Response) => {
+      try {
+        const mode = String(req.body?.mode || "launch");
+        const useAi = req.body?.useAi !== false;
+        const publishTelegram = Boolean(req.body?.publishTelegram);
+        const roundKey = typeof req.body?.roundKey === "string" && req.body.roundKey.trim()
+          ? req.body.roundKey.trim()
+          : undefined;
+        const dateStr = typeof req.body?.dateStr === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateStr)
+          ? req.body.dateStr
+          : ctx.nowMskParts().dateStr;
+
+        const airLive = mode !== "poster_only" && req.body?.airLive !== false;
+        const ep = await generateEpisode({
+          dateStr,
+          roundKey,
+          force: true,
+          useAi,
+          requireAi: useAi,
+          airLive,
+          publishPosterTelegram: publishTelegram,
+          publishShowTelegram: publishTelegram && airLive,
+        });
+        const roundNote = ep.focusedRound?.displayTitle ? ` · ${ep.focusedRound.displayTitle}` : "";
+        res.json({
+          ok: 1,
+          episode: ep,
+          message: mode === "poster_only"
+            ? `ИИ-афиша выпуска №${ep.episodeNumber}${roundNote} сформирована${publishTelegram ? " и отправлена в Матч ТВ" : ""}! Эфир (${ep.replicaCount} реплик) готов к запуску в 00:05.`
+            : `Выпуск №${ep.episodeNumber}${roundNote} (${ep.generatedBy === "ai" ? "ИИ" : "гибрид"}) запущен в эфир (${ep.replicaCount} реплик, ${Math.floor(ep.durationSec / 60)} мин ${String(ep.durationSec % 60).padStart(2, "0")} сек)!`,
+        });
+      } catch (e: any) {
+        ctx.fail(res, e?.message || "Ошибка генерации выпуска Матч ТВ", Number(e?.status) || 400);
+      }
+    });
+
+    app.post("/api/admin/tv/replay-live", ctx.admin, (req: Request, res: Response) => {
+      const store = ensureStore();
+      const targetId = String(req.body?.episodeId || "");
+      const ep = targetId ? store.episodes.find((x) => x.id === targetId) : store.episodes[0];
+      if (!ep) return ctx.fail(res, "Выпуск не найден", 404);
+      ep.airStartedAt = Date.now();
+      store.episodes = [ep, ...store.episodes.filter((x) => x.id !== ep.id)];
+      ctx.save();
+      if (req.body?.publishTelegram) {
+        scheduleTelegramPacedBroadcast0005(ep);
+      }
+      res.json({
+        ok: 1,
+        episode: ep,
+        message: `Эфир выпуска №${ep.episodeNumber} (${ep.replicaCount} реплик) запущен с 00:00!`,
+      });
+    });
+  }
+
+  return {
+    registerRoutes,
+    generateEpisode,
+    runDaily0001Show: runDailyMidnightSequence,
+    getLiveStateSummary,
+    buildTelegramPreviewPackage,
+    settlePendingBets: settlePendingPredictions,
+  };
+}
